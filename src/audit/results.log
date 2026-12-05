@@ -1,0 +1,10 @@
+﻿=== AUDIT RESULTS ===
+[CRITICAL] RESTRICTED_VENDOR - ABC Lounge
+??Restricted keyword matched
+[CRITICAL] RESTRICTED_VENDOR - VIP Karaoke
+??Restricted keyword matched
+[CRITICAL] RESTRICTED_VENDOR - ABC?쇱슫吏
+??Restricted keyword matched
+[CRITICAL] RESTRICTED_VENDOR - VIP?몃옒諛???Restricted keyword matched
+[HIGH] SPLIT_PAYMENT - Starbucks
+??Multiple transactions detected, total=140000

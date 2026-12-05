@@ -1,3 +1,4 @@
+import { plainAuditText, statusLabel } from '../lib/audit-language';
 import { useState, useEffect } from "react";
 import { safeInvoke } from '../lib/tauri-bridge';
 import {
@@ -34,18 +35,18 @@ interface SignalDetail {
 
 // [Mapping] 영어 메타데이터 키를 한국어로 변환하는 맵
 const METADATA_LABELS: Record<string, string> = {
-    "actor_type": "수행 주체",
+    "actor_type": "처리한 사람·시스템",
     "amount": "결제 금액",
-    "context_score": "맥락 괴리도",
+    "context_score": "거래 내용과 목적이 다른 정도",
     "date": "결제 일시",
     "final_hybrid_score": "최종 위험 점수",
     "location": "결제 장소",
     "purpose": "지출 목적",
-    "semantic_score": "의미 분석 점수",
-    "stats_score": "통계적 이상도",
+    "semantic_score": "거래 내용 분석 점수",
+    "stats_score": "평소 거래와 다른 정도",
     "source": "분석 출처",
-    "reason": "필터링 사유",
-    "final_hybrid_score_normalized": "정규화 점수"
+    "reason": "목록에서 제외한 이유",
+    "final_hybrid_score_normalized": "동일한 척도로 환산한 점수"
 };
 
 // 숫자를 읽기 좋게 포맷팅 (소수점 2자리 또는 콤마)
@@ -100,7 +101,7 @@ export default function AIAnalysisReport() {
             setAiSummary(summary);
             setShowSummaryModal(true);
         } catch (e) {
-            alert("요약 생성 실패: " + e);
+            alert("요약을 만들지 못했습니다: " + e);
         } finally {
             setGeneratingSummary(false);
         }
@@ -129,7 +130,7 @@ export default function AIAnalysisReport() {
         );
     }
 
-    if (!stats) return <div className="p-10 text-slate-500">No Data Available</div>;
+    if (!stats) return <div className="p-10 text-slate-500">표시할 자료가 없습니다.</div>;
 
     // Calculate Safe Ratio
     const safeRatio = stats.total_scanned > 0
@@ -144,9 +145,10 @@ export default function AIAnalysisReport() {
                 <div>
                     <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-3">
                         <ShieldCheck className="text-blue-500 w-8 h-8" />
-                        리스크 인텔리전스 보고서
+                        
+                        점검 결과 보고서
                     </h2>
-                    <p className="text-slate-400 mt-2 font-medium">검출된 리스크 시그널에 대한 정량적 분석 및 처리 현황</p>
+                    <p className="text-slate-400 mt-2 font-medium">확인이 필요한 거래와 처리 현황을 정리했습니다.</p>
                 </div>
                 <button
                     onClick={handleGenerateSummary}
@@ -154,7 +156,8 @@ export default function AIAnalysisReport() {
                     className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg hover:shadow-blue-500/25 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     {generatingSummary ? <Loader2 className="animate-spin w-4 h-4" /> : <FileText className="w-4 h-4" />}
-                    경영진 요약 보고 (Executive Summary)
+                    
+                    보고 내용 요약
                 </button>
             </div>
 
@@ -172,10 +175,10 @@ export default function AIAnalysisReport() {
                         <div className="p-2 bg-slate-700/50 rounded-lg text-slate-400">
                             <Search size={20} />
                         </div>
-                        <span className="text-xs font-black uppercase tracking-widest text-slate-500">전체 관측 데이터 (Observations)</span>
+                        <span className="text-xs font-black uppercase tracking-widest text-slate-500">전체 점검 항목</span>
                     </div>
                     <div className="text-4xl font-black text-white">{stats.total_scanned.toLocaleString()}</div>
-                    <p className="text-xs text-slate-500 mt-2">AI가 관측한 모든 특이 패턴 (전체)</p>
+                    <p className="text-xs text-slate-500 mt-2">점검한 전체 거래 수</p>
                 </div>
 
                 {/* Auto Dismissed (Green) */}
@@ -191,10 +194,10 @@ export default function AIAnalysisReport() {
                         <div className="p-2 bg-emerald-500/20 rounded-lg text-emerald-400">
                             <CheckCircle size={20} />
                         </div>
-                        <span className="text-xs font-black uppercase tracking-widest text-emerald-500/70">정상 / 준수 항목 (Compliant)</span>
+                        <span className="text-xs font-black uppercase tracking-widest text-emerald-500/70">추가 확인 없이 제외한 항목</span>
                     </div>
                     <div className="text-4xl font-black text-emerald-400">{stats.dismissed_count.toLocaleString()} <span className="text-lg font-bold text-emerald-600/50 ml-1">({safeRatio}%)</span></div>
-                    <p className="text-xs text-emerald-600/70 mt-2">규정 위반 없음으로 자동 종결된 건</p>
+                    <p className="text-xs text-emerald-600/70 mt-2">점검 기준에 해당하지 않아 목록에서 제외한 항목</p>
                 </div>
 
                 {/* Confirmed Risks (Red) */}
@@ -210,10 +213,10 @@ export default function AIAnalysisReport() {
                         <div className="p-2 bg-red-500/20 rounded-lg text-red-400">
                             <AlertTriangle size={20} />
                         </div>
-                        <span className="text-xs font-black uppercase tracking-widest text-red-500/70">위반 의심 항목 (Violations)</span>
+                        <span className="text-xs font-black uppercase tracking-widest text-red-500/70">추가 확인이 필요한 항목</span>
                     </div>
                     <div className="text-4xl font-black text-red-500">{stats.confirmed_count.toLocaleString()}</div>
-                    <p className="text-xs text-red-600/70 mt-2 font-bold">즉시 조치가 필요한 위반 사항</p>
+                    <p className="text-xs text-red-600/70 mt-2 font-bold">근거 자료와 소명을 먼저 확인할 항목</p>
                 </div>
             </div>
 
@@ -224,20 +227,20 @@ export default function AIAnalysisReport() {
             <div>
                 <div className="flex items-center justify-between mb-6">
                     <h3 className="text-lg font-bold text-slate-200">
-                        {activeFilter === 'ALL' && "🔍 전수 조사 상세 내역 (Full Audit)"}
-                        {activeFilter === 'SAFE' && "✅ 정상 판정 사례 분석 (Compliant)"}
-                        {activeFilter === 'VIOLATION' && "🚩 규정 위반 탐지 상세 (Violations)"}
+                        {activeFilter === 'ALL' && "전체 점검 내역"}
+                        {activeFilter === 'SAFE' && "검토 목록에서 제외한 항목"}
+                        {activeFilter === 'VIOLATION' && "추가 확인이 필요한 항목"}
                     </h3>
                     <span className="text-[10px] font-black bg-slate-800 px-4 py-1.5 rounded-full text-slate-400 border border-slate-700 uppercase tracking-widest">
-                        {filteredSignals.length.toLocaleString()}건 필터링됨
+                        {filteredSignals.length.toLocaleString()}건 제외
                     </span>
                 </div>
 
                 {filteredSignals.length === 0 ? (
                     <div className="bg-slate-800/30 rounded-2xl p-12 text-center border border-slate-700/50 border-dashed">
                         <CheckCircle className="w-12 h-12 text-slate-600 mx-auto mb-4" />
-                        <h4 className="text-slate-400 font-bold mb-1">No Data Found</h4>
-                        <p className="text-sm text-slate-600">해당 필터에 부합하는 분석 데이터가 없습니다.</p>
+                        <h4 className="text-slate-400 font-bold mb-1">조건에 맞는 자료가 없습니다.</h4>
+                        <p className="text-sm text-slate-600">선택한 조건에 맞는 분석 결과가 없습니다.</p>
                     </div>
                 ) : (
                     <div className="space-y-4">
@@ -255,13 +258,13 @@ export default function AIAnalysisReport() {
                                             <div className={`mt-1.5 min-w-[8px] h-[8px] rounded-full ${isViolation ? 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]' : 'bg-emerald-500/50'}`} />
                                             <div>
                                                 <div className="flex items-center gap-3 mb-1">
-                                                    <span className={`font-black text-sm ${isViolation ? 'text-red-400' : 'text-slate-200'}`}>{sig.observation}</span>
+                                                    <span className={`font-black text-sm ${isViolation ? 'text-red-400' : 'text-slate-200'}`}>{plainAuditText(sig.observation)}</span>
                                                     <span className={`text-[9px] font-black px-2 py-0.5 rounded border ${isViolation ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-emerald-500/5 text-emerald-400 border-emerald-500/10'}`}>
-                                                        {sig.status.toUpperCase()}
+                                                        {statusLabel(sig.status)}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center gap-4">
-                                                    <p className="text-[10px] text-slate-500 font-mono tracking-tighter">ID: {sig.signal_id}</p>
+                                                    <p className="text-[10px] text-slate-500 font-mono tracking-tighter">번호: {sig.signal_id}</p>
                                                     <p className="text-[10px] text-slate-600 font-mono">{sig.detected_at}</p>
                                                 </div>
                                             </div>
@@ -274,44 +277,13 @@ export default function AIAnalysisReport() {
                                         <div className="px-5 pb-6 pl-10 pt-0 animate-in slide-in-from-top-2">
                                             <div className="bg-slate-900/50 rounded-[20px] p-6 border border-slate-700/50 space-y-6">
 
-                                                {/* Adjudication Matrix (The Reasoning) */}
-                                                <div>
-                                                    <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-3 block">
-                                                        {isViolation ? "🔴 판정 로직 (Adjudication Logic)" : "🟢 준수 로직 (Compliance Logic)"}
-                                                    </span>
-                                                    <div className="space-y-3">
-                                                        {sig.reasoning.map((step, sidx) => (
-                                                            <div key={sidx} className="flex gap-4 p-4 bg-black/30 rounded-xl border border-white/5 group hover:border-blue-500/30 transition-colors">
-                                                                <div className="flex flex-col items-center">
-                                                                    <div className={`w-1.5 h-1.5 rounded-full mt-1.5 ${step.result === 'Match' ? 'bg-red-500' : 'bg-slate-600'}`} />
-                                                                    <div className="flex-1 w-px bg-slate-800 my-1" />
-                                                                </div>
-                                                                <div className="space-y-1 flex-1">
-                                                                    <div className="flex justify-between items-center">
-                                                                        <span className="text-[10px] font-black text-slate-400 uppercase">{step.criterion}</span>
-                                                                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${step.result === 'Match' ? 'bg-red-500/10 text-red-400' : 'bg-slate-800 text-slate-500'}`}>
-                                                                            {step.result}
-                                                                        </span>
-                                                                    </div>
-                                                                    <p className="text-xs text-slate-300 leading-relaxed italic">"{step.reasoning}"</p>
-                                                                </div>
-                                                            </div>
-                                                        ))}
-                                                        {sig.reasoning.length === 0 && (
-                                                            <div className="text-xs text-slate-500 p-4 bg-black/20 rounded-xl border border-dashed border-slate-800">
-                                                                특이한 규칙 트리거가 발견되지 않았습니다. 이상 징후 점수가 높을 경우에만 수동 검토를 권장합니다.
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-
                                                 {/* Transaction Metadata (Filtered Scores) */}
                                                 {sig.metadata && (
                                                     <div>
-                                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 block">거래 상세 정보 (Transaction Details)</span>
+                                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 block">거래 상세</span>
                                                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                                             {Object.entries(sig.metadata)
-                                                                .filter(([key]) => !key.includes('score')) // [CONSTITUTION] Hide unexplained scores
+                                                                .filter(([key]) => ['amount', 'date', 'location', 'purpose', 'actor_type'].includes(key)) // [CONSTITUTION] Hide unexplained scores
                                                                 .map(([key, val]: [string, any]) => (
                                                                     <div key={key} className="bg-slate-800/50 p-3 rounded-lg border border-white/5">
                                                                         <p className="text-[8px] font-black text-slate-600 uppercase mb-1">{METADATA_LABELS[key] || key}</p>
@@ -344,8 +316,8 @@ export default function AIAnalysisReport() {
                                     <FileText className="w-6 h-6 text-blue-600" />
                                 </div>
                                 <div>
-                                    <h3 className="font-black text-slate-900 text-xl tracking-tighter">경영진 요약 보고 (Executive Summary)</h3>
-                                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-1">AuditFlow Dynamic Assurance System</p>
+                                    <h3 className="font-black text-slate-900 text-xl tracking-tighter">보고 내용 요약</h3>
+                                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-1">AuditFlow 감사 업무 지원</p>
                                 </div>
                             </div>
                             <button onClick={() => setShowSummaryModal(false)} className="text-slate-300 hover:text-slate-900 transition-colors p-2 hover:bg-slate-50 rounded-full">
@@ -366,24 +338,17 @@ export default function AIAnalysisReport() {
                                 </p>
                             </div>
 
-                            <div className="mt-8 flex gap-6 px-2">
-                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400">
-                                    <CheckCircle size={12} className="text-emerald-500" /> 시스템 검증 완료
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400">
-                                    <ShieldCheck size={12} className="text-blue-500" /> 데이터 암호화 처리됨
-                                </div>
-                            </div>
+                            
                         </div>
 
                         {/* 하단 액션바 */}
                         <div className="p-6 border-t border-slate-100 bg-white flex justify-between items-center">
-                            <span className="text-[10px] text-slate-300 font-mono tracking-widest uppercase">REPORT ID: {Math.random().toString(36).substring(7).toUpperCase()}</span>
+                            <span className="text-[10px] text-slate-300 font-mono tracking-widest uppercase">보고서 번호: {Math.random().toString(36).substring(7).toUpperCase()}</span>
                             <div className="flex gap-3">
                                 <button
                                     onClick={() => {
                                         navigator.clipboard.writeText(aiSummary || "");
-                                        alert("요약 내용이 클립보드에 복사되었습니다.");
+                                        alert("요약을 복사했습니다.");
                                     }}
                                     className="flex items-center gap-2 text-xs font-black text-slate-700 hover:text-slate-900 px-5 py-3 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all active:scale-95"
                                 >

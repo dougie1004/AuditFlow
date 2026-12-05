@@ -1,3 +1,4 @@
+import { riskLabel, plainAuditText, categoryLabel } from '../lib/audit-language';
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { safeInvoke } from "../lib/tauri-bridge";
@@ -50,8 +51,8 @@ export default function EntityTimeline() {
     if (!data) return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-[#0B1221] text-white">
             <ShieldAlert size={48} className="text-red-500 mb-4" />
-            <p className="text-xl font-black">Entity Not Found</p>
-            <button onClick={() => navigate(-1)} className="mt-4 text-blue-500 underline">Go Back</button>
+            <p className="text-xl font-black">감사 대상을 찾지 못했습니다.</p>
+            <button onClick={() => navigate(-1)} className="mt-4 text-blue-500 underline">돌아가기</button>
         </div>
     );
 
@@ -65,22 +66,22 @@ export default function EntityTimeline() {
                             onClick={() => navigate(-1)}
                             className="flex items-center gap-2 text-slate-500 hover:text-white transition-colors text-xs font-black uppercase tracking-widest"
                         >
-                            <ArrowLeft size={14} /> Back to Universe
+                            <ArrowLeft size={14} />  감사 대상 목록으로
                         </button>
                         <div className="flex items-center gap-3">
                             <Activity className="text-blue-500" size={24} />
-                            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-500">Event Memory Timeline</span>
+                            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-500">거래·작업 이력</span>
                         </div>
                         <h1 className="text-5xl font-black text-white tracking-tighter leading-none">
                             {data.canonical_name}
                         </h1>
-                        <p className="text-slate-500 text-sm font-medium">Unique Entity ID: <span className="text-slate-300 font-mono">{data.entity_id}</span></p>
+                        <p className="text-slate-500 text-sm font-medium">감사 대상 번호: <span className="text-slate-300 font-mono">{data.entity_id}</span></p>
                     </div>
 
                     <div className="flex gap-4">
                         <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex items-center gap-4">
                             <div className="text-right">
-                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Risk Score</p>
+                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">위험 점수</p>
                                 <p className="text-2xl font-black text-white">{data.summary.risk_score.toFixed(1)}</p>
                             </div>
                             <div className="w-10 h-10 rounded-full border-2 border-red-500/30 flex items-center justify-center">
@@ -96,44 +97,39 @@ export default function EntityTimeline() {
                         <div className="bg-gradient-to-br from-blue-600/20 to-transparent backdrop-blur-2xl rounded-3xl border border-blue-500/20 p-8 space-y-4 col-span-1 lg:col-span-2">
                             <div className="flex justify-between items-start">
                                 <h3 className="text-xl font-black text-white flex items-center gap-2">
-                                    <ShieldAlert className="text-blue-500" size={24} /> CFO Triple-Loss Analysis
+                                    <ShieldAlert className="text-blue-500" size={24} />  예상 손실 유형
                                 </h3>
                                 <span className={`${verdict.risk_level === 'CRITICAL' ? 'bg-red-500' : 'bg-blue-500'} text-white px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest`}>
-                                    {verdict.risk_level} Risk
+                                    {riskLabel(verdict.risk_level)}  위험 수준
                                 </span>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 py-4">
                                 <div className="space-y-2">
                                     <div className="flex flex-col text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        <span>Direct Leakage</span>
+                                        <span>자금 유출 가능 금액</span>
                                         <span className="text-red-400 text-lg">{formatCurrency(verdict.leakage_impact)}</span>
                                     </div>
-                                    <p className="text-[11px] text-slate-500 leading-tight">직접적인 현금 유출, 횡령 및 오지급 가능성.</p>
+                                    <p className="text-[11px] text-slate-500 leading-tight">잘못 지급했거나 용도를 확인해야 하는 금액입니다.</p>
                                 </div>
                                 <div className="space-y-2">
                                     <div className="flex flex-col text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        <span>Penalty Risk</span>
+                                        <span>추징금·과태료 위험</span>
                                         <span className="text-orange-400 text-lg">{formatCurrency(verdict.penalty_risk)}</span>
                                     </div>
-                                    <p className="text-[11px] text-slate-500 leading-tight">규제 위반에 따른 추징금 및 과태료 위험.</p>
+                                    <p className="text-[11px] text-slate-500 leading-tight">규정을 위반했을 때 발생할 수 있는 추징금과 과태료입니다.</p>
                                 </div>
                                 <div className="space-y-2">
                                     <div className="flex flex-col text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        <span>Operational Waste</span>
+                                        <span>운영 손실</span>
                                         <span className="text-yellow-400 text-lg">{formatCurrency(verdict.operational_waste)}</span>
                                     </div>
-                                    <p className="text-[11px] text-slate-500 leading-tight">비효율로 인한 운영 손실 및 기회 비용.</p>
+                                    <p className="text-[11px] text-slate-500 leading-tight">업무 지연이나 비효율로 발생할 수 있는 손실입니다.</p>
                                 </div>
                             </div>
 
                             <div className="pt-4 border-t border-white/5 flex flex-col gap-3">
-                                <div className="flex items-center gap-3">
-                                    <Info size={16} className="text-slate-500 shrink-0" />
-                                    <p className="text-xs font-medium text-slate-400">
-                                        <strong>Formula Used:</strong> {verdict.formula_used}
-                                    </p>
-                                </div>
+                                
                                 <div className="p-4 bg-indigo-500/10 rounded-xl border border-indigo-500/20">
                                     <p className="text-xs text-indigo-300 font-medium leading-relaxed">
                                         "{verdict.cfo_commentary}"
@@ -143,10 +139,10 @@ export default function EntityTimeline() {
                         </div>
 
                         <div className="bg-white/5 rounded-3xl border border-white/10 p-8 space-y-6">
-                            <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Total Exposure</h4>
+                            <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">예상 영향 금액 합계</h4>
                             <div className="space-y-4 flex flex-col h-full justify-center pb-8">
                                 <div className="p-6 bg-slate-900/50 rounded-2xl border border-white/5 text-center">
-                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Calculated Total</p>
+                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">계산 결과</p>
                                     <p className="text-3xl font-black text-white">{formatCurrency(verdict.calculated_exposure)}</p>
                                 </div>
                             </div>
@@ -157,9 +153,9 @@ export default function EntityTimeline() {
                 {/* Timeline Section */}
                 <div className="space-y-6">
                     <div className="flex items-center gap-4">
-                        <h2 className="text-2xl font-black text-white">Event Chronology</h2>
+                        <h2 className="text-2xl font-black text-white">시간순 거래·작업 내역</h2>
                         <div className="h-px flex-1 bg-white/5" />
-                        <span className="text-xs font-bold text-slate-500">{data.events.length} Events Logged</span>
+                        <span className="text-xs font-bold text-slate-500">{data.events.length}  개 기록</span>
                     </div>
 
                     <div className="relative space-y-8 before:absolute before:left-[17px] before:top-2 before:bottom-0 before:w-px before:bg-white/5">
@@ -178,10 +174,10 @@ export default function EntityTimeline() {
                                     <div className="flex flex-col md:flex-row justify-between items-start gap-4">
                                         <div className="space-y-1">
                                             <div className="flex items-center gap-3">
-                                                <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">{event.event_type}</span>
+                                                <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">{categoryLabel(event.event_type)}</span>
                                                 <span className="text-xs font-bold text-slate-500">{event.event_date}</span>
                                             </div>
-                                            <h4 className="text-lg font-black text-white tracking-tight leading-tight">{event.description}</h4>
+                                            <h4 className="text-lg font-black text-white tracking-tight leading-tight">{plainAuditText(event.description)}</h4>
                                             {event.rule_flags && (
                                                 <div className="flex flex-wrap gap-2 mt-2">
                                                     {event.rule_flags.split(',').map(flag => (
@@ -199,7 +195,7 @@ export default function EntityTimeline() {
                                             )}
                                             {event.risk_delta > 0 && (
                                                 <span className="flex items-center gap-1 text-[10px] font-bold text-red-500 bg-red-500/10 px-2 py-0.5 rounded-lg border border-red-500/20">
-                                                    <TrendingUp size={12} /> +{event.risk_delta.toFixed(2)} Risk
+                                                    <TrendingUp size={12} /> +{event.risk_delta.toFixed(2)}  위험 수준
                                                 </span>
                                             )}
                                         </div>
@@ -208,10 +204,11 @@ export default function EntityTimeline() {
                                     {event.source_object_id && (
                                         <div className="mt-4 pt-4 border-t border-white/5 flex justify-between items-center">
                                             <div className="flex items-center gap-2 text-slate-500 text-[10px] font-bold">
-                                                <Calendar size={12} /> Source ID: {event.source_object_id}
+                                                <Calendar size={12} />  원본 자료 번호: {event.source_object_id}
                                             </div>
                                             <button className="text-blue-500 text-[10px] font-black uppercase tracking-widest flex items-center gap-1 hover:underline">
-                                                View Source <ExternalLink size={10} />
+                                                
+                                                원본 보기 <ExternalLink size={10} />
                                             </button>
                                         </div>
                                     )}
@@ -219,7 +216,7 @@ export default function EntityTimeline() {
                             </div>
                         )) : (
                             <div className="p-20 text-center bg-white/5 rounded-[32px] border-2 border-dashed border-white/5">
-                                <p className="text-slate-500 font-bold uppercase tracking-widest">No timeline history recorded for this entity.</p>
+                                <p className="text-slate-500 font-bold uppercase tracking-widest">이 감사 대상에 기록된 거래나 작업이 없습니다.</p>
                             </div>
                         )}
                     </div>

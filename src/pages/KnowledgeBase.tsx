@@ -1,3 +1,4 @@
+import { categoryLabel } from '../lib/audit-language';
 import React, { useState, useEffect } from 'react';
 import { safeInvoke } from "../lib/tauri-bridge";
 import { open } from '@tauri-apps/plugin-dialog';
@@ -63,7 +64,7 @@ const KnowledgeBase: React.FC = () => {
     };
 
     const handleDeleteDoc = async (id: number) => {
-        if (!confirm('정말로 이 지식 문서를 삭제하시겠습니까?')) return;
+        if (!confirm('이 참고 자료를 삭제할까요?')) return;
         try {
             await safeInvoke('delete_knowledge_doc', { id });
             await fetchDocs();
@@ -76,12 +77,12 @@ const KnowledgeBase: React.FC = () => {
         try {
             const selected = await open({
                 multiple: false,
-                filters: [{ name: 'Documents', extensions: ['pdf', 'txt', 'md', 'docx', 'pptx', 'xlsx', 'xls', 'csv', 'html'] }]
+                filters: [{ name: "문서", extensions: ['pdf', 'txt', 'md', 'docx', 'pptx', 'xlsx', 'xls', 'csv', 'html'] }]
             });
 
             if (selected && typeof selected === 'string') {
                 setUploading(true);
-                await safeInvoke('upload_knowledge_doc', { filePath: selected, category: 'External Knowledge' });
+                await safeInvoke('upload_knowledge_doc', { filePath: selected, category: '외부 참고 자료' });
                 await fetchDocs();
                 setUploading(false);
             }
@@ -105,17 +106,20 @@ const KnowledgeBase: React.FC = () => {
                         className="inline-flex items-center gap-2 px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full text-[10px] font-black uppercase tracking-widest text-blue-400 cursor-pointer select-none"
                     >
                         <Shield className="w-3 h-3" />
-                        Enterprise Intel Core v4
+                        
+                        참고 자료 관리
                     </div>
                     <h1 className="text-4xl font-black tracking-tighter flex items-center gap-4 text-white">
                         <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-600/20">
                             <Book className="w-6 h-6 text-white" />
                         </div>
-                        Audit Intelligence Center
+                        
+                        참고 자료
                     </h1>
                     <p className="text-slate-400 max-w-2xl leading-relaxed text-sm">
-                        기업 내부 규정 및 과거 감사 사례를 AI가 학습하여 정교한 이상징후 탐지를 지원합니다.
-                        {isAdmin && <span className="text-blue-400 font-bold ml-1">(Admin Mode Active)</span>}
+                        
+                        사내 규정과 지난 감사 사례를 모아 점검할 때 참고합니다.
+                        {isAdmin && <span className="text-blue-400 font-bold ml-1">관리자 화면</span>}
                     </p>
                 </div>
 
@@ -126,7 +130,8 @@ const KnowledgeBase: React.FC = () => {
                         className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-black text-xs transition-all shadow-xl shadow-blue-600/20 active:scale-95 disabled:opacity-50"
                     >
                         {uploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                        NEW KNOWLEDGE
+                        
+                        자료 추가
                     </button>
                 </div>
             </header>
@@ -141,7 +146,8 @@ const KnowledgeBase: React.FC = () => {
                         }`}
                 >
                     <FileText className="w-4 h-4" />
-                    MY REPOSITORY
+                    
+                    내가 등록한 자료
                 </button>
 
                 {isAdmin && (
@@ -153,7 +159,8 @@ const KnowledgeBase: React.FC = () => {
                             }`}
                     >
                         <Globe className="w-4 h-4" />
-                        GLOBAL INSIGHTS
+                        
+                        참고할 거래 유형
                     </button>
                 )}
             </div>
@@ -165,22 +172,22 @@ const KnowledgeBase: React.FC = () => {
                         {/* Stats Summary */}
                         <div className="grid grid-cols-4 gap-4">
                             <div className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl">
-                                <div className="text-[10px] font-black text-slate-500 uppercase mb-2">Total Documents</div>
+                                <div className="text-[10px] font-black text-slate-500 uppercase mb-2">등록한 문서</div>
                                 <div className="text-2xl font-black text-white">{docs.length}</div>
                             </div>
                             <div className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl">
-                                <div className="text-[10px] font-black text-slate-500 uppercase mb-2">Last Updated</div>
+                                <div className="text-[10px] font-black text-slate-500 uppercase mb-2">최근 수정일</div>
                                 <div className="text-2xl font-black text-white">{docs[0]?.created_at.split(' ')[0] || '-'}</div>
                             </div>
                             <div className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl">
-                                <div className="text-[10px] font-black text-slate-500 uppercase mb-2">Sync Status</div>
+                                <div className="text-[10px] font-black text-slate-500 uppercase mb-2">자료 상태</div>
                                 <div className="text-2xl font-black text-emerald-400 flex items-center gap-2">
-                                    <CheckCircle className="w-6 h-6" /> Optimized
+                                    <CheckCircle className="w-6 h-6" />  정리 완료
                                 </div>
                             </div>
                             <div className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl">
-                                <div className="text-[10px] font-black text-slate-500 uppercase mb-2">AI Engine</div>
-                                <div className="text-2xl font-black text-blue-400">RAG-v4</div>
+                                <div className="text-[10px] font-black text-slate-500 uppercase mb-2">분석 기능</div>
+                                <div className="text-2xl font-black text-blue-400">참고 자료 검색</div>
                             </div>
                         </div>
 
@@ -188,7 +195,7 @@ const KnowledgeBase: React.FC = () => {
                         <div className="bg-slate-900/40 border border-white/5 rounded-3xl overflow-hidden">
                             <div className="p-6 border-b border-white/5 flex justify-between items-center bg-white/[0.02]">
                                 <h3 className="text-sm font-black text-white uppercase tracking-tight flex items-center gap-2">
-                                    <Search className="w-4 h-4 text-slate-500" /> Repository Explorer
+                                    <Search className="w-4 h-4 text-slate-500" />  등록한 참고 자료
                                 </h3>
                                 <div className="flex gap-2">
                                     <button onClick={fetchDocs} className="p-2 hover:bg-white/5 rounded-lg text-slate-500 transition-all">
@@ -203,8 +210,8 @@ const KnowledgeBase: React.FC = () => {
                                         <div className="w-16 h-16 bg-slate-800 rounded-2xl flex items-center justify-center mx-auto text-slate-600">
                                             <Info className="w-8 h-8" />
                                         </div>
-                                        <div className="text-slate-400 font-bold">학습 데이터가 없습니다.</div>
-                                        <button onClick={handleUpload} className="text-blue-400 text-xs font-black underline underline-offset-4">첫 번째 문서 업로드하기</button>
+                                        <div className="text-slate-400 font-bold">등록한 참고 자료가 없습니다.</div>
+                                        <button onClick={handleUpload} className="text-blue-400 text-xs font-black underline underline-offset-4">문서 올리기</button>
                                     </div>
                                 ) : (
                                     <div className="divide-y divide-white/5">
@@ -218,7 +225,7 @@ const KnowledgeBase: React.FC = () => {
                                                         <div className="text-sm font-black text-slate-200 group-hover:text-white transition-all truncate">{doc.title}</div>
                                                         <div className="flex items-center gap-3 mt-1">
                                                             <span className="text-[10px] font-black text-blue-500 uppercase px-1.5 py-0.5 bg-blue-500/10 rounded-md border border-blue-500/20">
-                                                                {doc.category}
+                                                                {categoryLabel(doc.category)}
                                                             </span>
                                                             <span className="text-[10px] font-bold text-slate-600">{doc.created_at}</span>
                                                         </div>
@@ -227,12 +234,12 @@ const KnowledgeBase: React.FC = () => {
 
                                                 <div className="flex items-center gap-4 opacity-0 group-hover:opacity-100 transition-all">
                                                     <div className="text-[10px] font-black text-emerald-500 flex items-center gap-1">
-                                                        <CheckCircle className="w-3 h-3" /> READY
+                                                        <CheckCircle className="w-3 h-3" />  사용 가능
                                                     </div>
                                                     <button
                                                         onClick={() => handleDeleteDoc(doc.id)}
                                                         className="p-2 text-slate-600 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-all"
-                                                        title="지식 삭제"
+                                                        title="참고 자료 삭제"
                                                     >
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>
@@ -253,14 +260,15 @@ const KnowledgeBase: React.FC = () => {
                             <div className="relative z-10 max-w-2xl">
                                 <div className="flex items-center gap-3 mb-6">
                                     <Globe className="text-blue-400" size={32} />
-                                    <h3 className="text-2xl font-black text-white tracking-tight uppercase italic">SaaS Collective Intelligence</h3>
+                                    <h3 className="text-2xl font-black text-white tracking-tight uppercase italic">공통 참고 유형</h3>
                                 </div>
                                 <p className="text-base text-slate-300 leading-relaxed mb-6 font-medium">
-                                    모든 회원사에서 공통적으로 발견되는 최신 리스크 패턴을 분석합니다.
-                                    <span className="text-blue-400 font-black"> 완전 익명화</span> 처리된 시그니처만을 제공하여 보안성을 유지합니다.
+                                    
+                                    여러 업무에서 참고할 수 있는 거래 유형을 살펴봅니다.
+                                    <span className="text-blue-400 font-black">  개인정보를 제외하고 정리</span>  한 거래 특징을 참고합니다. 원본 자료의 개인정보는 따로 확인해 주세요.
                                 </p>
                                 <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 rounded-xl border border-white/10 text-xs font-black text-slate-400">
-                                    <Lock className="w-3 h-3 text-emerald-400" /> SECURED BY AUDITFLOW AI
+                                    <Lock className="w-3 h-3 text-emerald-400" />  AuditFlow 참고 자료
                                 </div>
                             </div>
                         </div>
@@ -268,7 +276,7 @@ const KnowledgeBase: React.FC = () => {
                         <div className="bg-slate-900/40 border border-white/5 rounded-3xl overflow-hidden">
                             <div className="p-6 border-b border-white/5 flex justify-between items-center bg-white/[0.02]">
                                 <h3 className="text-sm font-black text-white uppercase tracking-tight flex items-center gap-2">
-                                    <Shield className="w-4 h-4 text-emerald-500" /> Global Fraud Signatures
+                                    <Shield className="w-4 h-4 text-emerald-500" />  주의해서 볼 거래 유형
                                 </h3>
                                 <button onClick={fetchPatterns} className="p-2 hover:bg-white/5 rounded-lg text-slate-500 transition-all">
                                     <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -277,7 +285,7 @@ const KnowledgeBase: React.FC = () => {
 
                             <div className="divide-y divide-white/5">
                                 {patterns.length === 0 ? (
-                                    <div className="p-20 text-center text-slate-500 font-bold">감지된 글로벌 패턴이 없습니다.</div>
+                                    <div className="p-20 text-center text-slate-500 font-bold">아직 참고할 거래 유형이 없습니다.</div>
                                 ) : (
                                     patterns.map((pat, idx) => (
                                         <div key={idx} className="p-6 flex items-center justify-between hover:bg-white/[0.01] transition-all">
@@ -288,9 +296,9 @@ const KnowledgeBase: React.FC = () => {
                                                 <div>
                                                     <div className="text-base font-black text-white">{pat.signature}</div>
                                                     <div className="flex items-center gap-3 mt-1">
-                                                        <span className="text-[10px] font-black text-slate-500 uppercase">{pat.sector} SECTOR</span>
+                                                        <span className="text-[10px] font-black text-slate-500 uppercase">{pat.sector}  업무 영역</span>
                                                         <span className="w-1 h-1 bg-slate-700 rounded-full"></span>
-                                                        <span className="text-[10px] font-bold text-slate-600">Detected: {pat.last_detected}</span>
+                                                        <span className="text-[10px] font-bold text-slate-600">확인일: {pat.last_detected}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -298,7 +306,7 @@ const KnowledgeBase: React.FC = () => {
                                             <div className="text-right">
                                                 <div className="inline-flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-500 rounded-xl font-black border border-red-500/20">
                                                     <TrendingUp className="w-4 h-4" />
-                                                    {pat.frequency.toLocaleString()} DETECTIONS
+                                                    {pat.frequency.toLocaleString()}  건 확인
                                                 </div>
                                             </div>
                                         </div>

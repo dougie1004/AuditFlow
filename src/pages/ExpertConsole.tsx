@@ -1,3 +1,4 @@
+import { statusLabel, plainAuditText } from '../lib/audit-language';
 import React, { useEffect, useState } from 'react';
 import { safeInvoke } from '../lib/tauri-bridge';
 import {
@@ -88,10 +89,10 @@ export default function ExpertConsole() {
             <div className="flex justify-between items-end mb-10">
                 <div>
                     <h1 className="text-3xl font-black text-white tracking-tighter flex items-center gap-3">
-                        <Cpu className="text-blue-500" size={28} /> 리스크 판정 커맨드 센터
-                        <span className="text-[10px] bg-white/10 text-slate-400 px-3 py-1 rounded-full border border-white/10 ml-4 font-bold tracking-widest uppercase">Adjudication Hub</span>
+                        <Cpu className="text-blue-500" size={28} />  점검 결과 검토
+                        <span className="text-[10px] bg-white/10 text-slate-400 px-3 py-1 rounded-full border border-white/10 ml-4 font-bold tracking-widest uppercase">점검 결과 검토</span>
                     </h1>
-                    <p className="text-slate-500 text-sm mt-2 font-medium">표준 판정 로직 (Logic v1.1)에 근거하여 탐지된 시그널의 등급과 정합성을 검증합니다.</p>
+                    <p className="text-slate-500 text-sm mt-2 font-medium">적용된 점검 기준과 근거 자료를 보고 결과를 확인합니다.</p>
                 </div>
                 <div className="flex items-center gap-4">
                     <button
@@ -119,11 +120,12 @@ export default function ExpertConsole() {
                         className="h-10 px-4 bg-rose-500/10 text-rose-500 font-black text-[10px] uppercase tracking-widest rounded-xl border border-rose-500/20 hover:bg-rose-500/20 transition-all flex items-center gap-3 whitespace-nowrap"
                     >
                         <BrainCircuit size={14} className="text-rose-500" />
-                        Run Phase 4.1 Adjudication
+                        
+                        점검 기준 적용
                     </button>
 
                     <button onClick={fetchData} className="flex items-center gap-2 h-10 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-xl transition-all border border-white/5 text-xs font-bold">
-                        <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> 데이터 동기화
+                        <RefreshCw size={14} className={loading ? "animate-spin" : ""} />  새로고침
                     </button>
                 </div>
             </div>
@@ -134,17 +136,17 @@ export default function ExpertConsole() {
                     <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity">
                         <Search size={80} />
                     </div>
-                    <h4 className="text-[11px] font-black text-blue-400 tracking-[0.2em] uppercase mb-2">Total Risk Signals</h4>
+                    <h4 className="text-[11px] font-black text-blue-400 tracking-[0.2em] uppercase mb-2">확인할 항목</h4>
                     <div className="text-5xl font-black text-white tracking-tighter mb-2">{stats?.total_observations || 0} <span className="text-xl text-slate-500">건</span></div>
-                    <p className="text-xs text-slate-500 font-bold">분석 엔진이 포착한 전체 이상 징후 시그널</p>
+                    <p className="text-xs text-slate-500 font-bold">자료 분석에서 확인이 필요하다고 표시한 전체 항목입니다.</p>
                 </div>
                 <div className="bg-gradient-to-br from-emerald-600/10 to-transparent border border-emerald-500/20 p-8 rounded-[32px] relative overflow-hidden group">
                     <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity">
                         <Zap size={80} />
                     </div>
-                    <h4 className="text-[11px] font-black text-emerald-400 tracking-[0.2em] uppercase mb-2">Verdict Conversion</h4>
+                    <h4 className="text-[11px] font-black text-emerald-400 tracking-[0.2em] uppercase mb-2">검토 결과 비율</h4>
                     <div className="text-5xl font-black text-white tracking-tighter mb-2">{stats?.conversion_rate.toFixed(1) || 0} <span className="text-xl text-slate-500">%</span></div>
-                    <p className="text-xs text-slate-500 font-bold">시그널 대비 최종 위반 판정 비율 (시스템 정확도)</p>
+                    <p className="text-xs text-slate-500 font-bold">검토가 끝난 항목의 비율입니다.</p>
                 </div>
             </div>
 
@@ -154,10 +156,10 @@ export default function ExpertConsole() {
                     <div className="bg-white/5 border border-white/10 rounded-[32px] overflow-hidden shadow-2xl">
                         <div className="p-6 border-b border-white/5 bg-white/[0.02] flex justify-between items-center">
                             <h3 className="font-black text-white text-xs tracking-widest flex items-center gap-2 uppercase">
-                                <Activity size={14} className="text-blue-500" /> Risk Signal Logs
+                                <Activity size={14} className="text-blue-500" />  점검 항목 기록
                             </h3>
                             <div className="flex items-center gap-4">
-                                <span className="text-[10px] text-emerald-500 font-black animate-pulse">● LOGIC v1.1 ACTIVE</span>
+                                <span className="text-[10px] text-emerald-500 font-black animate-pulse">점검 기준 적용 중</span>
                             </div>
                         </div>
                         <div className="overflow-x-auto">
@@ -165,15 +167,15 @@ export default function ExpertConsole() {
                                 <thead>
                                     <tr className="bg-white/[0.01] text-[10px] font-black uppercase tracking-widest text-slate-500">
                                         <th className="px-8 py-5 border-b border-white/5">상태</th>
-                                        <th className="px-8 py-5 border-b border-white/5">관측 요약 (Observation)</th>
-                                        <th className="px-8 py-5 border-b border-white/5">이상 강도</th>
+                                        <th className="px-8 py-5 border-b border-white/5">확인된 내용</th>
+                                        <th className="px-8 py-5 border-b border-white/5">평소 거래와 다른 정도</th>
                                         <th className="px-8 py-5 border-b border-white/5 text-right">상세</th>
                                     </tr>
                                 </thead>
                                 <tbody className="text-xs">
                                     {signals.length === 0 ? (
                                         <tr>
-                                            <td colSpan={4} className="py-24 text-center text-slate-600 font-bold italic">현재 분석된 리스크 시그널이 없습니다.</td>
+                                            <td colSpan={4} className="py-24 text-center text-slate-600 font-bold italic">아직 확인할 항목이 없습니다.</td>
                                         </tr>
                                     ) : (
                                         signals.map((sig) => (
@@ -186,7 +188,7 @@ export default function ExpertConsole() {
                                                     <StatusBadge status={sig.status} />
                                                 </td>
                                                 <td className="px-8 py-6">
-                                                    <p className="font-bold text-slate-200 tracking-tight">{sig.observation}</p>
+                                                    <p className="font-bold text-slate-200 tracking-tight">{plainAuditText(sig.observation)}</p>
                                                     <p className="text-[10px] text-slate-500 mt-1 font-mono uppercase">{sig.detected_at.split('T')[0]} | {sig.source}</p>
                                                 </td>
                                                 <td className="px-8 py-6">
@@ -230,16 +232,16 @@ export default function ExpertConsole() {
                                 <div className="p-8 space-y-10">
                                     {/* 1. Observation */}
                                     <section>
-                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block">1단계: 관측 (사실)</label>
+                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block">확인된 내용</label>
                                         <div className="bg-white/5 p-6 rounded-2xl border border-white/5">
-                                            <p className="text-sm font-bold text-white leading-relaxed mb-4">"{caseDetail.signal.observation}"</p>
+                                            <p className="text-sm font-bold text-white leading-relaxed mb-4">"{plainAuditText(caseDetail.signal.observation)}"</p>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="bg-white/5 p-3 rounded-xl border border-white/5">
-                                                    <p className="text-[9px] text-slate-500 uppercase font-black mb-1">관측 이상치 (Witness)</p>
+                                                    <p className="text-[9px] text-slate-500 uppercase font-black mb-1">평소 거래와 다른 정도</p>
                                                     <p className="text-sm font-black text-slate-400">{(caseDetail.signal.anomaly_score * 100).toFixed(1)}%</p>
                                                 </div>
                                                 <div className="bg-white/5 p-3 rounded-xl border border-white/5">
-                                                    <p className="text-[9px] text-slate-500 uppercase font-black mb-1">소스 엔진</p>
+                                                    <p className="text-[9px] text-slate-500 uppercase font-black mb-1">분석 기능</p>
                                                     <p className="text-sm font-black text-slate-300 uppercase">{caseDetail.signal.source}</p>
                                                 </div>
                                             </div>
@@ -248,7 +250,7 @@ export default function ExpertConsole() {
 
                                     {/* 2. Rule Evaluation */}
                                     <section>
-                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block">2단계: 심사 매칭 (규칙)</label>
+                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block">적용한 점검 기준</label>
                                         <div className="space-y-4">
                                             {caseDetail.adjudications.map((adj, idx) => (
                                                 <div key={idx} className="bg-emerald-500/5 p-6 rounded-2xl border border-emerald-500/10 relative overflow-hidden">
@@ -261,15 +263,13 @@ export default function ExpertConsole() {
                                                     </div>
                                                     <p className="text-xs text-emerald-100/60 font-medium mb-3">기준: {adj.criterion}</p>
                                                     <div className="bg-black/20 p-3 rounded-lg border border-white/5">
-                                                        <p className="text-[11px] text-emerald-400 font-bold italic leading-relaxed">
-                                                            <Zap size={10} className="inline mr-1" /> {adj.reasoning}
-                                                        </p>
+                                                        
                                                     </div>
                                                 </div>
                                             ))}
                                             {caseDetail.adjudications.length === 0 && (
                                                 <div className="p-8 text-center bg-white/5 rounded-2xl border border-dashed border-white/10">
-                                                    <p className="text-xs text-slate-600 font-bold">적용된 명시적 규칙이 없습니다. AI 의미론적 분석 여부를 확인하세요.</p>
+                                                    <p className="text-xs text-slate-600 font-bold">적용된 점검 기준이 없습니다.</p>
                                                 </div>
                                             )}
                                         </div>
@@ -277,19 +277,19 @@ export default function ExpertConsole() {
 
                                     {/* 3. Disposition */}
                                     <section>
-                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block">3단계: 검토 결과 (Conclusion)</label>
+                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block">검토 결과</label>
                                         <div className={`p-6 rounded-2xl border ${caseDetail.signal.status === 'Confirmed' ? 'bg-rose-500/10 border-rose-500/20' :
                                             caseDetail.signal.status === 'NeedsEvidence' ? 'bg-amber-500/10 border-amber-500/20' :
                                                 caseDetail.signal.status === 'Pending Remediation' ? 'bg-purple-500/10 border-purple-500/20' :
                                                     'bg-slate-500/5 border-white/5'}`}>
                                             <div className="flex items-center justify-between mb-4">
                                                 <div className="space-y-1">
-                                                    <h5 className="font-black text-white text-sm uppercase tracking-tight">{caseDetail.signal.status}</h5>
+                                                    <h5 className="font-black text-white text-sm uppercase tracking-tight">{statusLabel(caseDetail.signal.status)}</h5>
                                                     <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tighter">
-                                                        {caseDetail.signal.status === 'Confirmed' ? 'INVESTIGATION REQUIRED' :
-                                                            caseDetail.signal.status === 'NeedsEvidence' ? 'EVIDENCE SUBMISSION REQUIRED' :
-                                                                caseDetail.signal.status === 'Pending Remediation' ? 'WAITING FOR REMEDIATION' :
-                                                                    'NO FURTHER ACTION'}
+                                                        {caseDetail.signal.status === 'Confirmed' ? '거래 내용을 확인해 주세요.' :
+                                                            caseDetail.signal.status === 'NeedsEvidence' ? '판단에 필요한 자료가 더 필요합니다.' :
+                                                                caseDetail.signal.status === 'Pending Remediation' ? '담당자의 조치를 기다리고 있습니다.' :
+                                                                    '현재 추가로 요청한 조치는 없습니다.'}
                                                     </p>
                                                 </div>
                                                 <StatusBadge status={caseDetail.signal.status} />
@@ -297,7 +297,7 @@ export default function ExpertConsole() {
 
                                             <div className="p-4 bg-black/20 rounded-xl border border-white/5 space-y-2">
                                                 <p className="text-xs text-white font-bold leading-relaxed">
-                                                    {caseDetail.signal.verdict_title || (caseDetail.signal.status.startsWith('Processed') ? "사내 심사 가이드라인에 따른 자동 종결" : "심사 절차 진행 중")}
+                                                    {caseDetail.signal.verdict_title || (caseDetail.signal.status.startsWith('Processed') ? "사내 점검 기준에 따라 검토 대상에서 제외했습니다." : "검토하고 있습니다.")}
                                                 </p>
 
                                                 {/* [NEW] Remediation Action Button */}
@@ -305,11 +305,11 @@ export default function ExpertConsole() {
                                                     <div className="pt-4 border-t border-white/5">
                                                         <button
                                                             onClick={async () => {
-                                                                if (confirm("해당 건에 대해 담당자에게 소명 요청 메일을 발송하시겠습니까?\n(근태 기록/Git 로그 제출 요청)")) {
+                                                                if (confirm("이 항목을 조치 대기로 표시할까요? 현재 화면에만 적용되며 저장되거나 메일이 발송되지는 않습니다.")) {
                                                                     // Simulate API Call
                                                                     try {
                                                                         // await safeInvoke('send_remediation_request', { signalId: caseDetail.signal.signal_id });
-                                                                        alert("📨 소명 요청 메일이 발송되었습니다.\n상태가 'Pending Remediation'으로 변경됩니다.");
+                                                                        alert("이 화면에서 조치 대기로 표시했습니다. 저장이나 메일 발송은 하지 않았습니다.");
 
                                                                         // Optimistic UI Update
                                                                         const updatedSignal = { ...caseDetail.signal, status: 'Pending Remediation' };
@@ -322,10 +322,11 @@ export default function ExpertConsole() {
                                                             }}
                                                             className="w-full py-3 bg-amber-500 hover:bg-amber-600 text-black font-black text-xs rounded-lg transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20"
                                                         >
-                                                            <FileText size={14} /> 소명 자료 요청 (Request Evidence)
+                                                            <FileText size={14} />  조치 대기로 표시 (예시)
                                                         </button>
                                                         <p className="text-[9px] text-amber-500/70 mt-2 text-center font-bold">
-                                                            * 담당자에게 자동으로 증빙 제출 링크가 포함된 메일이 발송됩니다.
+                                                            
+                                                            화면 동작을 보여주는 예시입니다. 요청을 저장하거나 메일을 보내지는 않습니다.
                                                         </p>
                                                     </div>
                                                 )}
@@ -333,9 +334,7 @@ export default function ExpertConsole() {
                                                 {caseDetail.signal.status !== 'NeedsEvidence' && (
                                                     <div className="pt-2 border-t border-white/5 flex items-center gap-2">
                                                         <Info size={10} className="text-slate-600" />
-                                                        <p className="text-[9px] text-slate-600 font-medium">
-                                                            탐지 참고 지표: AI 통계적 이상 수치 {(caseDetail.signal.anomaly_score * 100).toFixed(1)}% (심사 기준 미포함 데이터)
-                                                        </p>
+                                                        
                                                     </div>
                                                 )}
                                             </div>
@@ -345,7 +344,7 @@ export default function ExpertConsole() {
                                     {/* Related Artifacts */}
                                     {caseDetail.related_tx_data.length > 0 && (
                                         <section className="pt-6 border-t border-white/5">
-                                            <label className="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-4 block">증빙 데이터 바인딩 (Evidence Binding)</label>
+                                            <label className="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-4 block">연결된 근거 자료</label>
                                             <div className="bg-black/40 p-5 rounded-2xl font-mono text-[10px] text-slate-500 space-y-1.5 overflow-x-auto">
                                                 {caseDetail.related_tx_data.map((item, idx) => (
                                                     <div key={idx} className="flex gap-3">
@@ -361,7 +360,7 @@ export default function ExpertConsole() {
                         ) : (
                             <div className="h-[600px] flex flex-col items-center justify-center bg-white/5 rounded-[32px] border border-dashed border-white/10">
                                 <RefreshCw className="animate-spin text-blue-500 mb-4" size={24} />
-                                <p className="text-[11px] font-black text-slate-500 uppercase tracking-widest">데이터 로딩 중...</p>
+                                <p className="text-[11px] font-black text-slate-500 uppercase tracking-widest">자료를 불러오고 있습니다.</p>
                             </div>
                         )}
                     </div>
@@ -369,24 +368,7 @@ export default function ExpertConsole() {
             </div>
 
             {/* 하단 텔레메트리 바 */}
-            <div className="fixed bottom-6 right-8 left-[300px] pointer-events-none flex justify-end">
-                <div className="bg-[#0B1221]/80 backdrop-blur-xl border border-white/10 px-6 py-3 rounded-2xl flex items-center gap-6 pointer-events-auto shadow-2xl shadow-black/50">
-                    <div className="flex items-center gap-2">
-                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Engine Pipeline OK</span>
-                    </div>
-                    <div className="w-px h-4 bg-white/10" />
-                    <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Intelligence Core:</span>
-                        <span className="text-[10px] font-black text-blue-400">ACTIVE (SECURE)</span>
-                    </div>
-                    <div className="w-px h-4 bg-white/10" />
-                    <div className="flex items-center gap-2 text-slate-500 hover:text-white transition-colors cursor-help">
-                        <BarChart3 size={14} />
-                        <span className="text-[10px] font-black uppercase">상태: 정상 (Healthy)</span>
-                    </div>
-                </div>
-            </div>
+            
         </div>
     );
 }
@@ -400,7 +382,7 @@ function StatCard({ title, value, icon, trend, sub }: any) {
                 </div>
                 {trend && (
                     <span className={`flex items-center text-[10px] font-black uppercase ${trend === 'up' ? 'text-emerald-500' : 'text-rose-500'}`}>
-                        {trend === 'up' ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />} ACTIVE
+                        {trend === 'up' ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}  사용 중
                     </span>
                 )}
             </div>
@@ -422,7 +404,7 @@ function StatusBadge({ status }: { status: string }) {
     };
     return (
         <span className={`px-2 py-1 rounded-md text-[9px] font-black uppercase border tracking-widest ${styles[status] || styles['Pending']}`}>
-            {status}
+            {statusLabel(status)}
         </span>
     );
 }
@@ -431,7 +413,7 @@ function DetailPanel({ detail }: { detail: CaseDetail }) {
     return (
         <div className="bg-white/5 border border-white/10 rounded-3xl overflow-hidden shadow-2xl animate-in fade-in slide-in-from-right-4 duration-300">
             <div className="p-6 border-b border-white/5 bg-white/[0.02] flex justify-between items-center">
-                <h3 className="font-black text-white text-sm tracking-widest uppercase">리스크 상세 분석 결과 (Detail View)</h3>
+                <h3 className="font-black text-white text-sm tracking-widest uppercase">상세 분석 결과</h3>
                 <X size={16} className="text-slate-600 cursor-pointer" />
             </div>
 
@@ -439,13 +421,13 @@ function DetailPanel({ detail }: { detail: CaseDetail }) {
                 {/* 1. Observation (The Detective) */}
                 <div>
                     <label className="text-[10px] font-black text-blue-500 uppercase tracking-widest block mb-3 flex items-center gap-2">
-                        <Search size={12} /> ① Observation (FACT)
+                        <Search size={12} />  확인된 내용
                     </label>
                     <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
-                        <p className="text-sm font-bold text-white leading-relaxed">{detail.signal.observation}</p>
+                        <p className="text-sm font-bold text-white leading-relaxed">{plainAuditText(detail.signal.observation)}</p>
                         <div className="flex gap-4 mt-3">
-                            <div className="text-[10px] font-mono text-slate-500">SCORE: {detail.signal.anomaly_score.toFixed(2)}</div>
-                            <div className="text-[10px] font-mono text-slate-500">SRC: {detail.signal.source}</div>
+                            <div className="text-[10px] font-mono text-slate-500">점수: {detail.signal.anomaly_score.toFixed(2)}</div>
+                            <div className="text-[10px] font-mono text-slate-500">자료 출처: {detail.signal.source}</div>
                         </div>
                     </div>
                 </div>
@@ -453,22 +435,22 @@ function DetailPanel({ detail }: { detail: CaseDetail }) {
                 {/* 2. Rule Evaluation (The Judge) */}
                 <div>
                     <label className="text-[10px] font-black text-emerald-500 uppercase tracking-widest block mb-3 flex items-center gap-2">
-                        <ShieldCheck size={12} /> ② Rule Evaluation (ADJUDICATION)
+                        <ShieldCheck size={12} />  적용한 점검 기준
                     </label>
                     <div className="space-y-3">
                         {detail.adjudications.length === 0 ? (
-                            <div className="text-[10px] text-slate-600 italic px-4">No specific rule evaluation logs found.</div>
+                            <div className="text-[10px] text-slate-600 italic px-4">점검 기준 적용 기록이 없습니다.</div>
                         ) : (
                             detail.adjudications.map((adj, idx) => (
                                 <div key={idx} className="bg-emerald-500/5 p-4 rounded-2xl border border-emerald-500/10">
                                     <div className="flex justify-between items-start mb-2">
                                         <div className="text-xs font-black text-white tracking-tight">{adj.rule_id}</div>
                                         <span className={`text-[9px] font-black px-1.5 py-0.5 rounded ${adj.result === 'Match' ? 'bg-emerald-500 text-white' : 'bg-slate-700 text-slate-400'}`}>
-                                            {adj.result === 'Match' ? 'VIOLATED' : 'PASS'}
+                                            {adj.result === 'Match' ? '확인 필요' : '특이사항 없음'}
                                         </span>
                                     </div>
-                                    <p className="text-[11px] text-emerald-100/70 mb-2 font-medium">Criterion: {adj.criterion}</p>
-                                    <p className="text-[11px] text-emerald-500 italic font-bold">Reasoning: {adj.reasoning}</p>
+                                    <p className="text-[11px] text-emerald-100/70 mb-2 font-medium">적용 기준: {adj.criterion}</p>
+                                    
                                 </div>
                             ))
                         )}
@@ -478,18 +460,18 @@ function DetailPanel({ detail }: { detail: CaseDetail }) {
                 {/* 3. Verdict (The Sentence) */}
                 <div>
                     <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-3 flex items-center gap-2">
-                        <ShieldAlert size={12} /> ③ Verdict (SENTENCE)
+                        <ShieldAlert size={12} />  검토 결과
                     </label>
                     <div className={`p-4 rounded-2xl border ${detail.signal.status === 'Confirmed' ? 'bg-rose-500/10 border-rose-500/20' : 'bg-slate-500/10 border-white/10'}`}>
-                        <div className="text-xs font-black text-white mb-1 uppercase tracking-tight">Final Designation: {detail.signal.status}</div>
-                        <p className="text-[11px] text-slate-400 font-bold">{detail.signal.verdict_title || "Pending final classification"}</p>
+                        <div className="text-xs font-black text-white mb-1 uppercase tracking-tight">최종 상태: {statusLabel(detail.signal.status)}</div>
+                        <p className="text-[11px] text-slate-400 font-bold">{detail.signal.verdict_title || "아직 검토 결과를 정하지 않았습니다."}</p>
                     </div>
                 </div>
 
                 {/* Related Data Snippet */}
                 {detail.related_tx_data.length > 0 && (
                     <div className="pt-4 border-t border-white/5">
-                        <label className="text-[10px] font-black text-slate-600 uppercase tracking-widest block mb-3">Evidence Artifacts</label>
+                        <label className="text-[10px] font-black text-slate-600 uppercase tracking-widest block mb-3">근거 자료</label>
                         <div className="bg-black/20 p-4 rounded-xl font-mono text-[10px] text-slate-500 space-y-1 overflow-x-auto truncate">
                             {detail.related_tx_data.map((item, idx) => (
                                 <div key={idx}>[{idx}] {item}</div>

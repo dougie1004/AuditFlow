@@ -1,4 +1,8 @@
-import { useState, useEffect } from "react";
+import '../styles/report-print.css';
+import { userError } from '../lib/audit-language';
+import { plainAuditText, readableReport } from '../lib/audit-language';
+import { useState, useEffect, useRef } from "react";
+import ReactMarkdown from "react-markdown";
 import { safeInvoke } from '../lib/tauri-bridge';
 import {
     Download, FileText, BrainCircuit, Printer,
@@ -17,12 +21,27 @@ export default function AuditReport() {
     const [selectedProjectId, setSelectedProjectId] = useState<string | null>(activeProject);
 
     useEffect(() => {
+        let cancelled = false;
         safeInvoke("get_audit_projects").then((res: any) => {
+            if (cancelled) return;
             setProjects(res);
             if (activeProject) setSelectedProjectId(activeProject);
             else if (res.length > 0) setSelectedProjectId(res[0].id);
-        }).catch(err => console.error(err));
+        }).catch(err => { if (!cancelled) setError(String(err)); });
+        return () => { cancelled = true; };
     }, [activeProject]);
+
+    const requestVersion = useRef(0);
+    useEffect(() => {
+        const version = ++requestVersion.current;
+        setReport(''); setError(null); setIsLoading(false);
+        if (selectedProjectId) {
+            safeInvoke<string | null>('get_latest_professional_report', { projectId: selectedProjectId })
+                .then(saved => { if (version === requestVersion.current) setReport(saved || ''); })
+                .catch(err => { if (version === requestVersion.current) setError(`저장된 보고서를 불러오지 못했습니다: ${String(err)}`); });
+        }
+        return () => { requestVersion.current++; };
+    }, [selectedProjectId]);
 
     const generateReport = async () => {
         if (!selectedProjectId) {
@@ -30,6 +49,7 @@ export default function AuditReport() {
             return;
         }
 
+        const version = ++requestVersion.current;
         setIsLoading(true);
         setError(null);
         setReport("");
@@ -37,10 +57,11 @@ export default function AuditReport() {
         try {
             // [CRITICAL] Validate that there are valid findings before generating report
             const issues: any[] = await safeInvoke("get_audit_issues", { projectType: selectedProjectId });
+            if (version !== requestVersion.current) return;
             const validFindings = issues.filter(f => f.status !== "Dismissed");
 
             if (validFindings.length === 0) {
-                setError("보고서를 생성할 지적 사항이 없습니다. (모든 항목이 기각되었거나 데이터가 없음)");
+                setError("보고서에 담을 검토 항목이 없습니다. 자료를 점검하거나 제외한 항목을 확인해 주세요.");
                 setIsLoading(false);
                 return;
             }
@@ -49,65 +70,62 @@ export default function AuditReport() {
             const res: string = await safeInvoke("generate_professional_report", { projectId: selectedProjectId });
 
             if (!res || res.trim().length === 0) {
-                throw new Error("AI가 빈 보고서를 반환했습니다.");
+                throw new Error("보고서 내용이 비어 있습니다. 다시 만들어 주세요.");
             }
 
-            setReport(res); // Changed 'res' to 'miningResult'
+            if (version === requestVersion.current) setReport(res);
         } catch (err: any) {
+            if (version !== requestVersion.current) return;
             console.error("Report Generation Error:", err);
             const errorMsg = err?.toString() || "알 수 없는 오류";
 
-            if (errorMsg.includes("채택된")) {
-                setError(errorMsg);
-            } else if (errorMsg.includes("API")) {
-                setError("AI API 연결 오류가 발생했습니다. 네트워크 상태를 확인해 주세요.");
-            } else {
-                setError(`보고서 생성 중 오류가 발생했습니다: ${errorMsg}`);
-            }
+            setError(`보고서를 만들지 못했습니다. ${userError(errorMsg)}`);
         } finally {
-            setIsLoading(false);
+            if (version === requestVersion.current) setIsLoading(false);
         }
     };
 
     return (
-        <div className="bg-[#0B1221] min-h-screen p-10 flex flex-col items-center pb-32 text-slate-300">
+        <div className="audit-report-page bg-[#0B1221] min-h-screen p-10 flex flex-col items-center pb-32 text-slate-300">
             <div className="max-w-5xl w-full space-y-8">
                 {/* Header Section */}
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8">
+                <div className="audit-report-toolbar flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8">
                     <div>
                         <div className="flex items-center gap-2 mb-2">
                             <ShieldCheck className="text-blue-600 w-5 h-5" />
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">AuditFlow Reporting</span>
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">감사 보고서</span>
                         </div>
                         <h1 className="text-3xl font-black text-white tracking-tighter mb-2">
-                            {selectedProjectId ? `${selectedProjectId} AuditFlow 감사 보고서` : "Audit Executive Report"}
+                            {selectedProjectId ? `감사 보고서` : "감사 보고서"}
                         </h1>
                         <p className="text-slate-500 font-medium mt-2 text-sm italic">
                             {selectedProjectId
-                                ? "현재 감사 프로젝트의 거버넌스 및 리스크 발견 사항을 AI가 종합 분석한 보고서입니다."
-                                : "실사 보고서를 생성할 프로젝트를 선택해 주세요."}
+                                ? "점검 결과와 소명 답변을 모아 보고서를 만듭니다."
+                                : "보고서를 만들 프로젝트를 선택해 주세요."}
                         </p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                         <select
                             value={selectedProjectId || ""}
                             onChange={(e) => {
+                                requestVersion.current++;
                                 setSelectedProjectId(e.target.value);
                                 setReport("");
                             }}
                             className="bg-white/5 border border-white/10 text-white font-bold text-xs py-2 px-3 rounded-lg outline-none focus:ring-2 focus:ring-blue-500/20 w-fit text-right appearance-none"
                         >
-                            <option value="" disabled>프로젝트 선택...</option>
+                            <option value="" disabled>프로젝트 선택</option>
                             {projects.map(p => (
-                                <option key={p.id} value={p.id}>{p.id} ({p.audit_type})</option>
+                                <option key={p.id} value={p.id}>{p.title || p.id}</option>
                             ))}
                         </select>
                         <div className="flex gap-3">
                             <button
+                                disabled={!report || isLoading}
                                 onClick={() => window.print()}
                                 className="bg-white border border-slate-200 text-slate-700 px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-slate-50 transition-all flex items-center gap-2 shadow-sm active:scale-95"
                             >
-                                <Printer size={14} /> Print
+                                <Printer size={14} /> 인쇄 / PDF 저장
                             </button>
                             <button
                                 onClick={generateReport}
@@ -119,7 +137,7 @@ export default function AuditReport() {
                                 ) : (
                                     <BrainCircuit className="group-hover:text-blue-300 w-4 h-4" />
                                 )}
-                                {report ? "보고서 다시 생성" : "AI 보고서 생성"}
+                                {report ? "보고서 새로 만들기" : "보고서 만들기"}
                             </button>
                         </div>
                     </div>
@@ -129,8 +147,8 @@ export default function AuditReport() {
                     <div className="bg-amber-500/10 border border-amber-500/20 p-6 rounded-2xl flex items-center gap-4 animate-in fade-in duration-500">
                         <AlertCircle className="text-amber-500 w-6 h-6 shrink-0" />
                         <div>
-                            <p className="text-amber-500 font-black text-sm uppercase tracking-tight">Active Project Required</p>
-                            <p className="text-amber-500/70 text-sm">상단 드롭다운에서 보고서를 생성할 감사 프로젝트를 선택하세요.</p>
+                            <p className="text-amber-500 font-black text-sm uppercase tracking-tight">프로젝트를 선택해 주세요</p>
+                            <p className="text-amber-500/70 text-sm">위 목록에서 보고서를 만들 프로젝트를 선택해 주세요.</p>
                         </div>
                     </div>
                 )}
@@ -143,18 +161,20 @@ export default function AuditReport() {
                                 <div className="absolute inset-0 border-4 border-blue-500/20 rounded-full border-t-blue-500 animate-spin" />
                             </div>
                             <div className="absolute -top-4 -right-4 bg-emerald-500 text-white text-[9px] font-black px-2 py-1 rounded shadow-lg animate-bounce">
-                                DATA SECURE
+                                
+                                저장 자료 확인 중
                             </div>
                         </div>
                         <div className="text-center space-y-3">
-                            <h3 className="text-xl font-black text-white tracking-widest uppercase italic">Advanced AI Executive Synthesis...</h3>
+                            <h3 className="text-xl font-black text-white tracking-widest uppercase italic">점검 결과와 소명 답변을 정리하고 있습니다.</h3>
                             <div className="flex gap-1 justify-center">
                                 <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
                                 <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '200ms' }} />
                                 <div className="w-2 h-2 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '400ms' }} />
                             </div>
                             <p className="text-xs text-slate-500 font-bold uppercase tracking-widest max-w-xs mx-auto">
-                                IIA 표준 및 내부 감사 기준을 기반으로 지적 사항과 소명 내역을 종합 분석 중입니다.
+                                
+                                항목이 많으면 조금 더 걸릴 수 있습니다.
                             </p>
                         </div>
                     </div>
@@ -163,7 +183,7 @@ export default function AuditReport() {
                 {error && (
                     <div className="bg-red-500/10 border border-red-500/20 p-8 rounded-2xl text-center space-y-4">
                         <Siren className="text-red-500 w-12 h-12 mx-auto" />
-                        <h3 className="text-red-500 font-black text-xl">보고서 작성 실패</h3>
+                        <h3 className="text-red-500 font-black text-xl">보고서를 만들지 못했습니다</h3>
                         <p className="text-red-400">{error}</p>
                     </div>
                 )}
@@ -172,13 +192,13 @@ export default function AuditReport() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 py-10 opacity-60">
                         <div className="border-2 border-dashed border-white/5 bg-white/5 rounded-3xl p-10 flex flex-col items-center text-center space-y-4">
                             <ShieldCheck className="w-12 h-12 text-blue-500/40" />
-                            <h4 className="font-black text-slate-400 uppercase tracking-widest text-xs">Standardized Review</h4>
-                            <p className="text-sm text-slate-500">IIA 글로벌 내부감사 표준 프레임워크를 적용하여 객관성을 보장합니다.</p>
+                            <h4 className="font-black text-slate-400 uppercase tracking-widest text-xs">검토 내용 정리</h4>
+                            <p className="text-sm text-slate-500">저장된 점검 결과와 소명 답변을 항목별로 정리합니다.</p>
                         </div>
                         <div className="border-2 border-dashed border-white/5 bg-white/5 rounded-3xl p-10 flex flex-col items-center text-center space-y-4">
                             <Download className="w-12 h-12 text-blue-500/40" />
-                            <h4 className="font-black text-slate-400 uppercase tracking-widest text-xs">Executive Ready</h4>
-                            <p className="text-sm text-slate-500">생성된 보고서는 PDF로 출력하거나 즉시 경영진에게 공유 가능합니다.</p>
+                            <h4 className="font-black text-slate-400 uppercase tracking-widest text-xs">보고서 저장과 인쇄</h4>
+                            <p className="text-sm text-slate-500">만든 보고서는 다시 열어 보거나 인쇄할 수 있습니다.</p>
                         </div>
                     </div>
                 )}
@@ -213,57 +233,21 @@ export default function AuditReport() {
                                         .report-content .finding-badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 900; background: rgba(239,68,68,0.1); color: #f87171; margin-right: 0.5rem; text-transform: uppercase; }
                                     `}
                                 </style>
-                                <div
-                                    className="report-content whitespace-pre-wrap leading-relaxed"
-                                    dangerouslySetInnerHTML={{
-                                        __html: report
-                                            .replace(/^# (.*$)/gm, '<h1>$1</h1>')
-                                            .replace(/^## (.*$)/gm, '<h2>$1</h2>')
-                                            // Enhanced Finding Card Logic
-                                            .replace(/^### \[FINDING\] (.*$)/gm, '<div class="finding-card"><h3><span class="finding-badge">Critical Finding</span> $1</h3>')
-                                            .replace(/^### (?!\[FINDING\])(.*$)/gm, '<h3>$1</h3>')
-                                            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                                            .replace(/^> (.*$)/gm, '<blockquote>$1</blockquote>')
-                                            .replace(/^- (.*$)/gm, '<li>$1</li>')
-                                            // Close finding-card if a new H2 or H1 starts, or at specific markers
-                                            .replace(/(<div class="finding-card">.*?)(?=<h2>|<h1>|### \[FINDING\]|$)/gs, '$1</div>')
-                                            // Basic table support
-                                            .replace(/^\|(.*)\|$/gm, (match) => {
-                                                if (match.includes('---')) return '';
-                                                const cells = match.split('|').filter(c => c.trim().length > 0);
-                                                const tag = match.includes('**') ? 'th' : 'td';
-                                                return `<tr>${cells.map(c => `<${tag}>${c.trim()}</${tag}>`).join('')}</tr>`;
-                                            })
-                                            .replace(/(<tr>.*<\/tr>)+/gs, '<table>$&</table>')
-                                    }}
-                                />
+                                <div className="report-content leading-relaxed"><ReactMarkdown>{readableReport(report)}</ReactMarkdown></div>
                             </div>
 
                             {/* Footer Signature Area */}
                             <div className="mt-32 pt-10 border-t border-white/5 flex justify-between items-end">
                                 <div>
-                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Generated by</p>
-                                    <p className="text-sm font-black text-white">AUDITFLOW PRO CORE</p>
-                                    <p className="text-[10px] text-slate-600">Secure Internal Audit System</p>
+                                    
+                                    <p className="text-sm font-black text-white">AuditFlow</p>
+                                    
                                 </div>
-                                <div className="text-right">
-                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">Official Validation</p>
-                                    <div className="w-20 h-20 border-4 border-white/10 rounded-full flex items-center justify-center rotate-[-15deg] mx-auto opacity-30">
-                                        <span className="text-[10px] font-black text-white/40 uppercase">CONFIDENTIAL<br />AUDIT</span>
-                                    </div>
-                                </div>
+                                
                             </div>
                         </div>
 
-                        {/* Result Action Bar */}
-                        <div className="mt-8 flex justify-center gap-4 no-print">
-                            <button className="flex items-center gap-2 bg-slate-900 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-black transition-all shadow-lg active:scale-95">
-                                <Download size={16} /> PDF 다운로드
-                            </button>
-                            <button className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition-all shadow-sm active:scale-95">
-                                <Share2 size={16} /> 경영진 공유
-                            </button>
-                        </div>
+
                     </div>
                 )}
             </div>

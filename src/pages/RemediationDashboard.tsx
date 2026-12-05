@@ -1,3 +1,4 @@
+import { plainAuditText, statusLabel } from '../lib/audit-language';
 import { useState, useEffect } from "react";
 import { safeInvoke } from "../lib/tauri-bridge";
 import {
@@ -31,7 +32,7 @@ const StatusBadge = ({ status }: { status: string }) => {
     };
     return (
         <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-tight border ${styles[status] || styles.Open}`}>
-            {status}
+            {statusLabel(status)}
         </span>
     );
 };
@@ -88,11 +89,11 @@ export default function RemediationTracking() {
                 remediation: editRemediation,
                 managerComment: editComment
             });
-            alert("조치 현황이 성공적으로 업데이트되었습니다.");
+            alert("조치 현황을 저장했습니다.");
             setSelectedIssue(null);
             fetchIssues();
         } catch (err) {
-            alert("업데이트 실패: " + err);
+            alert("변경 내용을 저장하지 못했습니다: " + err);
         }
     };
 
@@ -118,11 +119,12 @@ export default function RemediationTracking() {
                     <div>
                         <div className="flex items-center gap-2 mb-2">
                             <Activity className="text-blue-600 w-5 h-5" />
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Compliance & Remediation</span>
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">조치 현황</span>
                         </div>
-                        <h1 className="text-4xl font-black text-white tracking-tighter">조치 이행 및 사후 관리</h1>
+                        <h1 className="text-4xl font-black text-white tracking-tighter">개선 조치 관리</h1>
                         <p className="text-slate-500 font-medium mt-2 max-w-2xl">
-                            탐지된 리스크 항목의 담당자를 지정하고, 조치 계획 수립부터 완료까지의 전 과정을 실시간으로 트래킹합니다.
+                            
+                            확인된 항목의 담당자와 조치 기한을 정하고 진행 상황을 기록합니다.
                         </p>
                     </div>
                 </div>
@@ -130,10 +132,10 @@ export default function RemediationTracking() {
                 {/* Stat Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                     {[
-                        { label: "전체 리스크", count: stats.total, color: "text-white", bg: "bg-white/5", icon: <ClipboardCheck /> },
-                        { label: "미조치 (Open)", count: stats.open, color: "text-red-500", bg: "bg-red-500/10", icon: <AlertCircle /> },
+                        { label: "전체 검토 항목", count: stats.total, color: "text-white", bg: "bg-white/5", icon: <ClipboardCheck /> },
+                        { label: "조치 전", count: stats.open, color: "text-red-500", bg: "bg-red-500/10", icon: <AlertCircle /> },
                         { label: "조치 중", count: stats.inProgress, color: "text-amber-500", bg: "bg-amber-500/10", icon: <Clock /> },
-                        { label: "완료됨", count: stats.closed, color: "text-emerald-500", bg: "bg-emerald-500/10", icon: <CheckCircle2 /> },
+                        { label: "완료", count: stats.closed, color: "text-emerald-500", bg: "bg-emerald-500/10", icon: <CheckCircle2 /> },
                     ].map((stat, i) => (
                         <div key={i} className={`${stat.bg} border border-white/10 p-6 rounded-3xl shadow-sm flex items-center justify-between`}>
                             <div>
@@ -163,7 +165,7 @@ export default function RemediationTracking() {
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
                             <input
                                 type="text"
-                                placeholder="이슈 제목 또는 설명 검색..."
+                                placeholder="검토 항목 검색"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 className="w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl outline-none focus:border-blue-500 transition-all text-sm font-medium text-white"
@@ -175,18 +177,18 @@ export default function RemediationTracking() {
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="text-[10px] font-black text-slate-500 uppercase tracking-widest bg-white/5">
-                                    <th className="p-6">Issue & Severity</th>
-                                    <th className="p-6">Status</th>
-                                    <th className="p-6">Assignee</th>
-                                    <th className="p-6">Due Date</th>
-                                    <th className="p-6 text-right">Action</th>
+                                    <th className="p-6">검토 항목·위험 수준</th>
+                                    <th className="p-6">상태</th>
+                                    <th className="p-6">담당자</th>
+                                    <th className="p-6">조치 기한</th>
+                                    <th className="p-6 text-right">작업</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-white/5">
                                 {loading ? (
-                                    <tr><td colSpan={5} className="p-20 text-center text-slate-400 font-mono tracking-tighter">Loading compliance data...</td></tr>
+                                    <tr><td colSpan={5} className="p-20 text-center text-slate-400 font-mono tracking-tighter">조치 현황을 불러오고 있습니다.</td></tr>
                                 ) : filteredIssues.length === 0 ? (
-                                    <tr><td colSpan={5} className="p-20 text-center text-slate-400">데이터를 찾을 수 없습니다.</td></tr>
+                                    <tr><td colSpan={5} className="p-20 text-center text-slate-400">조건에 맞는 자료가 없습니다.</td></tr>
                                 ) : (
                                     filteredIssues.map(issue => (
                                         <tr key={issue.id} className="hover:bg-white/[0.02] transition-colors group">
@@ -194,8 +196,8 @@ export default function RemediationTracking() {
                                                 <div className="flex items-start gap-4">
                                                     <div className={`w-1 h-12 rounded-full ${issue.severity === 'High' ? 'bg-red-500' : issue.severity === 'Medium' ? 'bg-amber-500' : 'bg-blue-500'}`} />
                                                     <div className="max-w-md">
-                                                        <h4 className="text-sm font-black text-white group-hover:text-blue-500 transition-colors mb-1">{issue.issue_title}</h4>
-                                                        <p className="text-xs text-slate-400 line-clamp-1">{issue.description}</p>
+                                                        <h4 className="text-sm font-black text-white group-hover:text-blue-500 transition-colors mb-1">{plainAuditText(issue.issue_title)}</h4>
+                                                        <p className="text-xs text-slate-400 line-clamp-1">{plainAuditText(issue.description)}</p>
                                                     </div>
                                                 </div>
                                             </td>
@@ -205,7 +207,7 @@ export default function RemediationTracking() {
                                             <td className="p-6">
                                                 <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
                                                     <User size={14} className="text-slate-700" />
-                                                    {issue.assignee || <span className="text-slate-600 font-normal italic">Unassigned</span>}
+                                                    {issue.assignee || <span className="text-slate-600 font-normal italic">담당자 미지정</span>}
                                                 </div>
                                             </td>
                                             <td className="p-6">
@@ -241,8 +243,8 @@ export default function RemediationTracking() {
                                     <ShieldAlert size={20} />
                                 </div>
                                 <div>
-                                    <h3 className="text-xl font-black text-white tracking-tight">리스크 조치 관리</h3>
-                                    <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">Status & Remediation Planning</p>
+                                    <h3 className="text-xl font-black text-white tracking-tight">개선 조치 기록</h3>
+                                    <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">진행 상황과 조치 계획</p>
                                 </div>
                             </div>
                             <button onClick={() => setSelectedIssue(null)} className="p-2 hover:bg-white/10 rounded-full transition-colors">
@@ -252,16 +254,16 @@ export default function RemediationTracking() {
 
                         <div className="p-10 space-y-8 max-h-[70vh] overflow-y-auto custom-scrollbar">
                             <div className="space-y-2">
-                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Target Finding</p>
-                                <h4 className="text-xl font-black text-white leading-tight">{selectedIssue.issue_title}</h4>
+                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">검토할 항목</p>
+                                <h4 className="text-xl font-black text-white leading-tight">{plainAuditText(selectedIssue.issue_title)}</h4>
                                 <p className="text-sm text-slate-400 leading-relaxed font-medium bg-white/5 p-4 rounded-2xl border border-white/10">
-                                    {selectedIssue.description}
+                                    {plainAuditText(selectedIssue.description)}
                                 </p>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <div className="space-y-4">
-                                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">현황 업데이트 (Status)</label>
+                                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">진행 상태</label>
                                     <div className="grid grid-cols-2 gap-2">
                                         {['Open', 'In Progress', 'Closed', 'False Positive'].map(s => (
                                             <button
@@ -276,7 +278,7 @@ export default function RemediationTracking() {
                                 </div>
                                 <div className="space-y-4">
                                     <div className="space-y-4">
-                                        <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">조치 담당자 (Assignee)</label>
+                                        <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">조치 담당자</label>
                                         <input
                                             type="text"
                                             value={editAssignee}
@@ -286,7 +288,7 @@ export default function RemediationTracking() {
                                         />
                                     </div>
                                     <div className="space-y-4">
-                                        <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">조치 기한 (Due Date)</label>
+                                        <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">조치 기한</label>
                                         <input
                                             type="date"
                                             value={editDueDate}
@@ -299,24 +301,24 @@ export default function RemediationTracking() {
 
                             <div className="space-y-4">
                                 <label className="text-xs font-black text-slate-400 uppercase tracking-widest block flex items-center gap-2">
-                                    <MessageSquare size={14} className="text-blue-500" /> 개선 권고 및 조치 계획 (Remediation Plan)
+                                    <MessageSquare size={14} className="text-blue-500" />  개선할 내용과 조치 계획
                                 </label>
                                 <textarea
                                     rows={4}
                                     value={editRemediation}
                                     onChange={(e) => setEditRemediation(e.target.value)}
-                                    placeholder="상세 개선 조치 내용을 입력하십시오..."
+                                    placeholder="어떤 조치를 할지 구체적으로 적어 주세요."
                                     className="w-full bg-white/5 border border-white/10 rounded-3xl px-5 py-4 text-sm font-medium text-white outline-none focus:border-blue-500 transition-all resize-none placeholder:text-slate-600"
                                 />
                             </div>
 
                             <div className="space-y-4">
-                                <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">감사인 검토 의견 (Auditor's Final Comment)</label>
+                                <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">감사 담당자 의견</label>
                                 <textarea
                                     rows={3}
                                     value={editComment}
                                     onChange={(e) => setEditComment(e.target.value)}
-                                    placeholder="최종 조치 결과에 대한 감사팀 의견을 기록하세요..."
+                                    placeholder="조치 결과를 확인하고 의견을 적어 주세요."
                                     className="w-full bg-blue-500/5 border border-blue-500/20 rounded-3xl px-5 py-4 text-sm font-medium text-white outline-none focus:border-blue-500 transition-all resize-none placeholder:text-slate-600"
                                 />
                             </div>
@@ -327,13 +329,14 @@ export default function RemediationTracking() {
                                 onClick={() => setSelectedIssue(null)}
                                 className="px-8 py-4 bg-white/5 hover:bg-white/10 text-slate-400 rounded-2xl font-black text-xs uppercase tracking-widest transition-all"
                             >
-                                Cancel
+                                
+                                취소
                             </button>
                             <button
                                 onClick={handleUpdate}
                                 className="px-10 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-2xl shadow-blue-900 flex items-center gap-2 active:scale-95"
                             >
-                                <Save size={14} /> Update Compliance Status
+                                <Save size={14} />  조치 현황 저장
                                 <ArrowRight size={14} />
                             </button>
                         </div>

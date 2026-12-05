@@ -1,3 +1,4 @@
+import { statusLabel } from '../lib/audit-language';
 import { useState, useEffect } from 'react';
 import { safeInvoke } from '../lib/tauri-bridge';
 import { FileText, Calendar, Filter, Download } from 'lucide-react';
@@ -9,8 +10,8 @@ export default function AuditHistory() {
         // Fetch closed audits
         // Mock data for now until backend command is ready
         setClosedSessions([
-            { id: '2024-Legal', title: 'Legal Team Review 2024', closedDate: '2025-01-15', findings: 12, rating: 'Satisfactory' },
-            { id: '2024-IT', title: 'IT Security Audit 2024', closedDate: '2025-01-20', findings: 45, rating: 'Needs Improvement' },
+            { id: '2024-Legal', title: "2024년 법무팀 감사", closedDate: '2025-01-15', findings: 12, rating: 'Satisfactory' },
+            { id: '2024-IT', title: "2024년 IT 보안 감사", closedDate: '2025-01-20', findings: 45, rating: 'Needs Improvement' },
         ]);
     }, []);
 
@@ -18,8 +19,8 @@ export default function AuditHistory() {
         <div className="min-h-screen bg-[#0B1221] text-slate-300 p-8">
             <header className="flex justify-between items-center mb-10 border-b border-white/5 pb-6">
                 <div>
-                    <h1 className="text-3xl font-black text-white tracking-tighter uppercase italic">Audit Archive</h1>
-                    <p className="text-xs text-slate-500 font-bold tracking-widest uppercase mt-1">Closed Sessions & Historical Records</p>
+                    <h1 className="text-3xl font-black text-white tracking-tighter uppercase italic">감사 이력</h1>
+                    <p className="text-xs text-slate-500 font-bold tracking-widest uppercase mt-1">완료한 감사와 지난 검토 기록을 확인하세요.</p>
                 </div>
             </header>
 
@@ -33,20 +34,20 @@ export default function AuditHistory() {
                             <div>
                                 <h3 className="text-lg font-bold text-white group-hover:text-blue-400 transition-colors">{session.title}</h3>
                                 <div className="flex items-center gap-4 mt-1 text-xs text-slate-500 font-mono">
-                                    <span className="flex items-center gap-1"><Calendar size={12} /> Closed: {session.closedDate}</span>
-                                    <span>ID: {session.id}</span>
+                                    <span className="flex items-center gap-1"><Calendar size={12} />  종료일: {session.closedDate}</span>
+                                    <span>번호: {session.id}</span>
                                 </div>
                             </div>
                         </div>
 
                         <div className="flex items-center gap-8">
                             <div className="text-right">
-                                <p className="text-[10px] uppercase font-black text-slate-600">Findings</p>
+                                <p className="text-[10px] uppercase font-black text-slate-600">검토 항목</p>
                                 <p className="text-xl font-black text-white">{session.findings}</p>
                             </div>
                             <div className="text-right px-4 border-l border-white/10">
-                                <p className="text-[10px] uppercase font-black text-slate-600">Rating</p>
-                                <p className={`text-sm font-bold ${session.rating === 'Satisfactory' ? 'text-emerald-500' : 'text-rose-500'}`}>{session.rating}</p>
+                                <p className="text-[10px] uppercase font-black text-slate-600">평가</p>
+                                <p className={`text-sm font-bold ${session.rating === 'Satisfactory' ? 'text-emerald-500' : 'text-rose-500'}`}>{statusLabel(session.rating)}</p>
                             </div>
                         </div>
                     </div>

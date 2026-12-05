@@ -72,17 +72,17 @@ export default function AIAssistant() {
             console.error(err);
             setState(prev => ({
                 ...prev,
-                aiChatHistory: [...prev.aiChatHistory, { role: "bot", content: "죄송합니다. 요청을 처리하는 중에 오류가 발생했습니다." }]
+                aiChatHistory: [...prev.aiChatHistory, { role: "bot", content: "답변을 가져오지 못했습니다. 잠시 후 다시 질문해 주세요." }]
             }));
             setIsTyping(false);
         }
     };
 
     const suggestions = [
-        { label: "경영진 보고용 핵심 요약 생성해줘", icon: Target },
-        { label: "법인카드 사적 유용 의심 리스트 찾아줘", icon: ShieldCheck },
-        { label: "최근 탐지된 고위험 이슈 현황 알려줘", icon: Zap },
-        { label: "중복 결제 의심 거래 패턴 분석", icon: MessageSquare }
+        { label: "보고할 내용을 간단히 정리해 줘", icon: Target },
+        { label: "개인 용도로 사용했는지 확인할 카드 거래를 찾아줘", icon: ShieldCheck },
+        { label: "최근 점검 결과 중 먼저 확인할 항목을 알려줘", icon: Zap },
+        { label: "중복 결제가 의심되는 거래를 찾아줘", icon: MessageSquare }
     ];
 
     return (
@@ -98,8 +98,8 @@ export default function AIAssistant() {
                         <Sparkles className="text-white" size={24} />
                     </div>
                     <div>
-                        <h1 className="text-3xl font-black text-white tracking-tight">AI Audit Assistant</h1>
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mt-1">Enterprise-Grade Intelligence Engine</p>
+                        <h1 className="text-3xl font-black text-white tracking-tight">AI에게 질문</h1>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mt-1">자료 내용이나 점검 결과를 질문해 보세요.</p>
                     </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -150,7 +150,8 @@ export default function AIAssistant() {
                         <div className="bg-white/5 border border-white/10 px-6 py-4 rounded-[24px] flex items-center gap-3 shadow-sm">
                             <Loader2 size={16} className="text-blue-500 animate-spin" />
                             <span className="text-[11px] font-black text-slate-500 uppercase tracking-[0.2em] antialiased">
-                                Synthesizing insights...
+                                
+                                답변을 작성하고 있습니다.
                             </span>
                         </div>
                     </div>
@@ -169,7 +170,7 @@ export default function AIAssistant() {
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                            placeholder="명령어를 입력하거나 궁금한 이상 데이터에 대해 질문하세요..."
+                            placeholder="확인할 거래나 궁금한 점을 질문해 주세요."
                             className="flex-1 bg-transparent px-4 py-8 text-[15px] font-medium text-white outline-none placeholder:text-slate-600"
                         />
                         <div className="pr-4">
@@ -186,9 +187,7 @@ export default function AIAssistant() {
                         </div>
                     </div>
                 </div>
-                <p className="text-center mt-6 text-[10px] font-black text-slate-600 uppercase tracking-[0.3em] opacity-50">
-                    Proprietary Intelligence engine v4.0.5 • Enterprise Secure
-                </p>
+                
             </div>
             <style dangerouslySetInnerHTML={{
                 __html: `

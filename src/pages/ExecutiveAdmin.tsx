@@ -1,3 +1,4 @@
+import { statusLabel } from '../lib/audit-language';
 import { useState, useEffect } from "react";
 import { safeInvoke } from "../lib/tauri-bridge";
 import {
@@ -125,19 +126,19 @@ export default function ExecutiveAdmin() {
                             onClick={() => setActiveTab("REPORT")}
                             className={`flex items-center gap-2 text-sm font-black uppercase tracking-widest transition-all ${activeTab === "REPORT" ? 'text-blue-500 border-b-2 border-blue-500 h-20' : 'text-slate-500 hover:text-slate-300'}`}
                         >
-                            <TrendingUp size={18} /> Management Report
+                            <TrendingUp size={18} />  경영진 보고서
                         </button>
                         <button
                             onClick={() => setActiveTab("PLAN")}
                             className={`flex items-center gap-2 text-sm font-black uppercase tracking-widest transition-all ${activeTab === "PLAN" ? 'text-blue-500 border-b-2 border-blue-500 h-20' : 'text-slate-500 hover:text-slate-300'}`}
                         >
-                            <Target size={18} /> Strategic Planning
+                            <Target size={18} />  감사 계획
                         </button>
                         <button
                             onClick={() => setActiveTab("SURVIVAL")}
                             className={`flex items-center gap-2 text-sm font-black uppercase tracking-widest transition-all ${activeTab === "SURVIVAL" ? 'text-rose-500 border-b-2 border-rose-500 h-20' : 'text-slate-500 hover:text-slate-300'}`}
                         >
-                            <ShieldAlert size={18} /> Resilience Stress Test
+                            <ShieldAlert size={18} />  위기 상황 모의 점검
                         </button>
                     </div>
                     <div className="flex items-center gap-4">
@@ -146,7 +147,7 @@ export default function ExecutiveAdmin() {
                             onChange={(e) => setSelectedYear(parseInt(e.target.value))}
                             className="bg-white/5 border border-white/10 text-white rounded-xl px-4 py-2 font-black text-xs outline-none focus:ring-2 ring-blue-500/20"
                         >
-                            {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y} className="bg-slate-900">{y} FISCAL YEAR</option>)}
+                            {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y} className="bg-slate-900">{y}  회계연도</option>)}
                         </select>
                     </div>
                 </div>
@@ -158,7 +159,7 @@ export default function ExecutiveAdmin() {
                         {/* Summary Stats Selection */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                             <div className="bg-white/5 p-8 rounded-[32px] border border-white/10 shadow-sm transition-all hover:bg-white/10">
-                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">Compliance Score</p>
+                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">점검 점수</p>
                                 <div className="flex items-end gap-2">
                                     <h3 className="text-5xl font-black text-white leading-none">
                                         {report ? Math.max(0, 100 - (report.high_risk_count * 5) - (report.total_issues * 0.5)).toFixed(1) : "--"}
@@ -180,22 +181,22 @@ export default function ExecutiveAdmin() {
                             <div className="bg-white/5 p-8 rounded-[32px] border border-white/10 shadow-sm flex flex-col justify-between transition-all hover:bg-white/10">
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Total Observations</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">전체 검토 항목</p>
                                         <h3 className="text-4xl font-black text-white">{report?.total_issues || 0}</h3>
                                     </div>
                                     <div className="p-3 bg-blue-500/10 text-blue-500 rounded-2xl border border-blue-500/20"><BarChart3 size={20} /></div>
                                 </div>
-                                <p className="text-xs text-slate-400 font-medium mt-6">Top Domains: {report?.top_domains.join(", ") || "-"}</p>
+                                <p className="text-xs text-slate-400 font-medium mt-6">주요 업무 영역: {report?.top_domains.join(", ") || "-"}</p>
                             </div>
                             <div className="bg-white/5 p-8 rounded-[32px] border border-white/10 shadow-sm flex flex-col justify-between transition-all hover:bg-white/10">
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">High Risk Criticals</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">우선 확인할 항목</p>
                                         <h3 className="text-4xl font-black text-rose-500">{report?.high_risk_count || 0}</h3>
                                     </div>
                                     <div className="p-3 bg-rose-500/10 text-rose-500 rounded-2xl border border-rose-500/20"><AlertTriangle size={20} /></div>
                                 </div>
-                                <p className="text-[10px] text-rose-500 font-black uppercase tracking-widest mt-6">Immediate Attention Required</p>
+                                <p className="text-[10px] text-rose-500 font-black uppercase tracking-widest mt-6">먼저 확인해 주세요.</p>
                             </div>
                         </div>
 
@@ -208,8 +209,8 @@ export default function ExecutiveAdmin() {
                                         <Zap size={24} className="text-white fill-white" />
                                     </div>
                                     <div>
-                                        <span className="text-xs font-black uppercase tracking-[0.3em] text-blue-400 block mb-0.5">Insightrix AI Core</span>
-                                        <span className="text-sm font-bold text-slate-500 uppercase tracking-widest">Executive Intelligence Summary</span>
+                                        <span className="text-xs font-black uppercase tracking-[0.3em] text-blue-400 block mb-0.5">AI 분석</span>
+                                        <span className="text-sm font-bold text-slate-500 uppercase tracking-widest">경영진 보고 요약</span>
                                     </div>
                                 </div>
                                 {/* Report Content */}
@@ -218,16 +219,18 @@ export default function ExecutiveAdmin() {
                                         <div className="w-16 h-16 rounded-full bg-blue-500/20 flex items-center justify-center mb-6 animate-pulse">
                                             <FileText className="w-8 h-8 text-blue-400" />
                                         </div>
-                                        <h3 className="text-2xl font-black text-white mb-2">Ready to Generate {selectedYear} Report</h3>
+                                        <h3 className="text-2xl font-black text-white mb-2">만들 준비가 됐습니다 {selectedYear}  보고서</h3>
                                         <p className="text-slate-400 mb-8 text-center max-w-md">
-                                            All audit telemetry has been synchronized. Click below to synthesize the annual executive summary using the latest AI models.
+                                            
+                                            저장된 감사 자료로 연간 요약 보고서를 만들 수 있습니다.
                                         </p>
                                         <button
                                             onClick={fetchReport}
                                             className="px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white font-black rounded-xl shadow-[0_10px_30px_rgba(37,99,235,0.3)] transition-all active:scale-95 flex items-center gap-2"
                                         >
                                             <BrainCircuit className="w-5 h-5" />
-                                            Generate Annual Analysis
+                                            
+                                            연간 보고서 만들기
                                         </button>
                                     </div>
                                 )}
@@ -235,7 +238,7 @@ export default function ExecutiveAdmin() {
                                 {isGenerating ? (
                                     <div className="py-24 flex flex-col items-center gap-6 text-slate-500">
                                         <Loader2 className="animate-spin" size={48} />
-                                        <p className="font-black uppercase tracking-[0.2em] text-[10px]">Processing global multi-layer risk telemetry...</p>
+                                        <p className="font-black uppercase tracking-[0.2em] text-[10px]">전체 감사 자료를 정리하고 있습니다.</p>
                                     </div>
                                 ) : (
                                     <div className="prose prose-invert max-w-none">
@@ -253,10 +256,10 @@ export default function ExecutiveAdmin() {
 
                                 <div className="mt-20 flex gap-4 pt-12 border-t border-white/10 no-print">
                                     <button onClick={() => window.print()} className="bg-white text-slate-950 px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-200 transition-all shadow-xl flex items-center gap-3 active:scale-95">
-                                        <Printer size={18} /> PDF Export
+                                        <Printer size={18} />  인쇄 / PDF 저장
                                     </button>
                                     <button onClick={fetchReport} className="bg-white/5 hover:bg-white/10 border border-white/10 text-white px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-3 active:scale-95">
-                                        <Activity size={18} className="text-blue-500" /> Re-analyze Data
+                                        <Activity size={18} className="text-blue-500" />  다시 분석
                                     </button>
                                 </div>
                             </div>
@@ -267,14 +270,14 @@ export default function ExecutiveAdmin() {
                         {/* Planning Section */}
                         <div className="flex justify-between items-end mb-6">
                             <div>
-                                <h1 className="text-4xl font-black text-white tracking-tighter">{selectedYear} Strategic Audit Roadmap</h1>
-                                <p className="text-slate-500 font-medium italic mt-2 text-lg">Risk-Based allocation of global audit resources.</p>
+                                <h1 className="text-4xl font-black text-white tracking-tighter">{selectedYear}  감사 계획</h1>
+                                <p className="text-slate-500 font-medium italic mt-2 text-lg">위험 수준과 필요한 인력을 고려해 감사 일정을 정합니다.</p>
                             </div>
                             <button
                                 onClick={() => setIsPlanModalOpen(true)}
                                 className="bg-blue-600 text-white px-8 py-5 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-900/40 flex items-center gap-3 active:scale-95"
                             >
-                                <Plus size={20} /> New Audit Planning
+                                <Plus size={20} />  감사 계획 추가
                             </button>
                         </div>
 
@@ -288,14 +291,14 @@ export default function ExecutiveAdmin() {
                                         <div className="flex-1 space-y-3">
                                             <div className="flex items-center gap-3">
                                                 <span className="text-[10px] font-black text-blue-400 uppercase tracking-[0.2em] px-3 py-1 bg-blue-500/10 rounded-lg border border-blue-500/20">{plan.audit_domain}</span>
-                                                <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-lg border ${plan.status === 'Approved' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-white/10'}`}>{plan.status}</span>
+                                                <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-lg border ${plan.status === 'Approved' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-white/10'}`}>{statusLabel(plan.status)}</span>
                                             </div>
                                             <h4 className="text-2xl font-black text-white group-hover:text-blue-400 transition-colors">{plan.description || `${plan.audit_domain} 정밀 감사 및 통제 진단`}</h4>
                                         </div>
 
                                         <div className="flex gap-16 lg:text-center shrink-0">
                                             <div>
-                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Risk Index</p>
+                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">위험 점수</p>
                                                 <div className="flex items-center gap-1.5 justify-center">
                                                     {[1, 2, 3, 4, 5].map(star => (
                                                         <Star key={star} size={14} className={star <= plan.risk_score ? 'text-amber-500 fill-amber-500' : 'text-slate-800'} />
@@ -303,12 +306,12 @@ export default function ExecutiveAdmin() {
                                                 </div>
                                             </div>
                                             <div>
-                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Impact</p>
+                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">영향도</p>
                                                 <span className={`text-sm font-black uppercase ${plan.strategic_importance === 'High' ? 'text-rose-500' : 'text-slate-400'}`}>{plan.strategic_importance}</span>
                                             </div>
                                             <div>
-                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Resource</p>
-                                                <span className="text-sm font-black text-white">{plan.resource_days} M/D</span>
+                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">필요 인력</p>
+                                                <span className="text-sm font-black text-white">{plan.resource_days}  인일</span>
                                             </div>
                                         </div>
 
@@ -320,8 +323,9 @@ export default function ExecutiveAdmin() {
                             ))}
                             {plans.length === 0 && (
                                 <div className="py-24 text-center border-4 border-dashed border-white/5 rounded-[48px] text-slate-600 font-black uppercase tracking-widest">
-                                    No strategic plans detected.<br />
-                                    <span className="text-xs font-bold mt-2 block opacity-50">Initiate a new audit roadmap to ensure enterprise compliance.</span>
+                                    
+                                    아직 등록한 감사 계획이 없습니다.<br />
+                                    <span className="text-xs font-bold mt-2 block opacity-50">확인할 업무와 일정을 등록해 주세요.</span>
                                 </div>
                             )}
                         </div>
@@ -331,13 +335,13 @@ export default function ExecutiveAdmin() {
                         {/* Resilience Stress Test Visualization */}
                         <div className="flex justify-between items-end">
                             <div>
-                                <h1 className="text-4xl font-black text-white tracking-tighter">Enterprise Resilience Stress Test <span className="text-rose-500 italic">2026-2028</span></h1>
-                                <p className="text-slate-500 font-medium mt-2 text-lg">Stress-testing enterprise stability against extreme financial & compliance shocks (Manifesto 3.2 Compliant).</p>
+                                <h1 className="text-4xl font-black text-white tracking-tighter">위기 상황 모의 점검 <span className="text-rose-500 italic">2026-2028</span></h1>
+                                <p className="text-slate-500 font-medium mt-2 text-lg">상황을 선택해 예상 영향을 살펴보세요.</p>
                             </div>
                             <div className="flex gap-4">
                                 <div className="px-6 py-4 bg-rose-500/10 border border-rose-500/20 rounded-2xl flex items-center gap-3">
                                     <Activity size={20} className="text-rose-500 animate-pulse" />
-                                    <span className="text-xs font-black text-rose-500 uppercase tracking-widest">Resilience Engine: Active</span>
+                                    <span className="text-xs font-black text-rose-500 uppercase tracking-widest">모의 점검 준비 완료</span>
                                 </div>
                             </div>
                         </div>
@@ -345,7 +349,7 @@ export default function ExecutiveAdmin() {
                         {isSimulating ? (
                             <div className="py-40 flex flex-col items-center justify-center gap-6">
                                 <Loader2 className="animate-spin text-rose-500" size={64} />
-                                <p className="text-sm font-black text-slate-500 uppercase tracking-[0.4em] animate-pulse">Running High-Density Resilience Simulation...</p>
+                                <p className="text-sm font-black text-slate-500 uppercase tracking-[0.4em] animate-pulse">가정한 상황의 영향을 계산하고 있습니다.</p>
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -359,11 +363,11 @@ export default function ExecutiveAdmin() {
                                             <div className="p-4 bg-white/5 rounded-2xl border border-white/10 group-hover:bg-rose-500/10 group-hover:border-rose-500/20 transition-all">
                                                 <History size={24} className="text-slate-500 group-hover:text-rose-500" />
                                             </div>
-                                            <span className="text-3xl font-black text-white opacity-20">{data.year} FY</span>
+                                            <span className="text-3xl font-black text-white opacity-20">{data.year}  회계연도</span>
                                         </div>
 
                                         <div className="space-y-2 mb-8">
-                                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Relatively Calculated Resilience Strength</p>
+                                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">가정한 상황에서의 대응 여력</p>
                                             <div className="flex items-end gap-3">
                                                 <h4 className={`text-6xl font-black tracking-tighter ${data.resilience_score > 90 ? 'text-emerald-500' : data.resilience_score > 80 ? 'text-blue-500' : 'text-rose-500'}`}>
                                                     {data.resilience_score}%
@@ -373,7 +377,7 @@ export default function ExecutiveAdmin() {
                                         </div>
 
                                         <div className="space-y-4 mb-10">
-                                            <p className="text-[10px] font-black text-rose-500 uppercase tracking-widest">Top Critical Risk Factors</p>
+                                            <p className="text-[10px] font-black text-rose-500 uppercase tracking-widest">주요 위험 요인</p>
                                             <div className="flex flex-wrap gap-2">
                                                 {data.risk_factors.map((f, i) => (
                                                     <span key={i} className="px-3 py-1.5 bg-rose-500/10 text-rose-500 text-[10px] font-black uppercase rounded-lg border border-rose-500/10">
@@ -386,11 +390,11 @@ export default function ExecutiveAdmin() {
                                         <div className="bg-black/20 rounded-3xl p-6 border border-white/5 space-y-4">
                                             <div className="flex items-center gap-2 mb-2">
                                                 <Coins size={14} className="text-amber-500" />
-                                                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Strategic Metrics</span>
+                                                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">주요 지표</span>
                                             </div>
                                             <div className="space-y-3">
                                                 <div className="flex justify-between text-[11px] font-bold">
-                                                    <span className="text-slate-500">Revenue Concentraton</span>
+                                                    <span className="text-slate-500">매출 집중도</span>
                                                     <span className="text-white">{(data.metrics.revenue_concentration * 100).toFixed(0)}%</span>
                                                 </div>
                                                 <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">
@@ -399,7 +403,7 @@ export default function ExecutiveAdmin() {
                                             </div>
                                             <div className="space-y-3">
                                                 <div className="flex justify-between text-[11px] font-bold">
-                                                    <span className="text-slate-500">Compliance Exposure</span>
+                                                    <span className="text-slate-500">규정 위반의 예상 영향</span>
                                                     <span className="text-white">{(data.metrics.compliance_exposure * 100).toFixed(0)}%</span>
                                                 </div>
                                                 <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">
@@ -411,7 +415,7 @@ export default function ExecutiveAdmin() {
                                         <div className="mt-8 pt-8 border-t border-white/5">
                                             <div className="flex items-center gap-2 mb-3">
                                                 <BrainCircuit size={14} className="text-blue-500" />
-                                                <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">CFO Strategic Commentary</span>
+                                                <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">재무 담당자 참고 의견</span>
                                             </div>
                                             <p className="text-xs text-slate-400 font-medium leading-relaxed italic">
                                                 "{data.cfo_commentary}"
@@ -427,19 +431,14 @@ export default function ExecutiveAdmin() {
                                 <AlertTriangle size={40} />
                             </div>
                             <div className="space-y-2">
-                                <h5 className="text-xl font-black text-white uppercase italic">Critical Breach Detected in High-Stress Simulation</h5>
+                                <h5 className="text-xl font-black text-white uppercase italic">가정한 위기 상황에서 주요 위험이 나타났습니다.</h5>
                                 <p className="text-slate-400 text-sm leading-relaxed max-w-4xl">
-                                    'Resilience Stress Test' 시뮬레이션 결과, 2027년 회계연도에 현금성 자산 부족으로 인한 Debt Covenant 위반 리스크가 매우 높은 것으로 나타났습니다.
-                                    특히 구매 프로세스의 통제 약화가 현금 유출의 주요 원인으로 식별되었으므로, **Strategic Audit Plan**에 구매 부문의 전수 실사를 즉시 추가할 것을 권고합니다.
+                                    
+                                    구매 승인 절차와 지급 근거를 확인해 주세요.
                                 </p>
                             </div>
                         </div>
-                        <div className="mt-8 pt-8 border-t border-white/5 text-center">
-                            <p className="text-[10px] font-black text-slate-600 uppercase tracking-[0.2em]">
-                                ⚠️ Disclaim: This simulation evaluates enterprise resilience based on fixed stress vectors and deterministic rules. <br />
-                                It does not guarantee future survivability or predict specific financial outcomes (Manifesto 4.0).
-                            </p>
-                        </div>
+                        
                     </div>
                 )}
             </div>
@@ -455,8 +454,8 @@ export default function ExecutiveAdmin() {
                                         <Plus size={24} />
                                     </div>
                                     <div>
-                                        <h3 className="text-2xl font-black text-white tracking-tight">전략 감사 계획 수립</h3>
-                                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-1">New Strategic Roadmap Entry</p>
+                                        <h3 className="text-2xl font-black text-white tracking-tight">감사 계획 만들기</h3>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-1">점검할 업무와 일정을 등록합니다.</p>
                                     </div>
                                 </div>
                             </div>
@@ -464,23 +463,23 @@ export default function ExecutiveAdmin() {
                             <div className="p-12 space-y-10">
                                 <div className="grid grid-cols-2 gap-8">
                                     <div className="space-y-4">
-                                        <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">Audit Domain</label>
+                                        <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">감사할 업무</label>
                                         <select
                                             value={newDomain}
                                             onChange={(e) => setNewDomain(e.target.value)}
                                             className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-[15px] font-bold text-white outline-none focus:ring-4 ring-blue-500/10 transition-all appearance-none"
                                         >
-                                            <option value="" className="bg-slate-900">도메인 선택</option>
-                                            <option value="HR" className="bg-slate-900">HR / 인사노무</option>
-                                            <option value="Procurement" className="bg-slate-900">Procurement / 구매</option>
-                                            <option value="Sales" className="bg-slate-900">Sales / 영업</option>
-                                            <option value="IT" className="bg-slate-900">IT / Security</option>
-                                            <option value="Finance" className="bg-slate-900">Finance / 재무</option>
-                                            <option value="Legal" className="bg-slate-900">Legal / 법무</option>
+                                            <option value="" className="bg-slate-900">업무 영역 선택</option>
+                                            <option value="HR" className="bg-slate-900">인사·노무</option>
+                                            <option value="Procurement" className="bg-slate-900">구매</option>
+                                            <option value="Sales" className="bg-slate-900">영업</option>
+                                            <option value="IT" className="bg-slate-900">IT·보안</option>
+                                            <option value="Finance" className="bg-slate-900">재무</option>
+                                            <option value="Legal" className="bg-slate-900">법무</option>
                                         </select>
                                     </div>
                                     <div className="space-y-4">
-                                        <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">Importance</label>
+                                        <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">중요도</label>
                                         <div className="grid grid-cols-3 gap-3">
                                             {['High', 'Medium', 'Low'].map(imp => (
                                                 <button
@@ -497,33 +496,33 @@ export default function ExecutiveAdmin() {
 
                                 <div className="bg-blue-600/5 p-10 rounded-[32px] border border-blue-600/10 space-y-8">
                                     <h4 className="text-[11px] font-black text-blue-400 uppercase tracking-[0.2em] flex items-center gap-3">
-                                        <Activity size={18} /> Risk Assessment Calculator
+                                        <Activity size={18} />  위험 점수 계산
                                     </h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
                                         <div className="space-y-6">
                                             <div className="flex justify-between">
-                                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Financial Impact</label>
-                                                <span className="text-[11px] font-black text-blue-400">{impactScore} pts</span>
+                                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">예상 영향 금액</label>
+                                                <span className="text-[11px] font-black text-blue-400">{impactScore}  점</span>
                                             </div>
                                             <input type="range" min="1" max="5" value={impactScore} onChange={e => setImpactScore(parseInt(e.target.value))} className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-600" />
                                         </div>
                                         <div className="space-y-6">
                                             <div className="flex justify-between">
-                                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Op. Complexity</label>
-                                                <span className="text-[11px] font-black text-blue-400">{complexScore} pts</span>
+                                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">업무 복잡도</label>
+                                                <span className="text-[11px] font-black text-blue-400">{complexScore}  점</span>
                                             </div>
                                             <input type="range" min="1" max="5" value={complexScore} onChange={e => setComplexScore(parseInt(e.target.value))} className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-600" />
                                         </div>
                                         <div className="space-y-6">
                                             <div className="flex justify-between">
-                                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Resource Demand</label>
-                                                <span className="text-[11px] font-black text-blue-400">{newDays} M/D</span>
+                                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">필요한 인력</label>
+                                                <span className="text-[11px] font-black text-blue-400">{newDays}  인일</span>
                                             </div>
                                             <input type="range" min="1" max="100" value={newDays} onChange={e => setNewDays(parseInt(e.target.value))} className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-600" />
                                         </div>
                                     </div>
                                     <div className="pt-8 border-t border-blue-600/10 flex items-center justify-between">
-                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Auto-Calculated Risk Profile</span>
+                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">계산된 위험 수준</span>
                                         <div className="flex items-center gap-2">
                                             {[1, 2, 3, 4, 5].map(s => (
                                                 <Star key={s} size={20} className={s <= Math.round((impactScore + complexScore) / 2) ? 'text-blue-500 fill-blue-500' : 'text-slate-800'} />
@@ -533,12 +532,12 @@ export default function ExecutiveAdmin() {
                                 </div>
 
                                 <div className="space-y-4">
-                                    <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">Audit Objectives & Scope</label>
+                                    <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">감사 목적과 범위</label>
                                     <textarea
                                         rows={4}
                                         value={newDesc}
                                         onChange={(e) => setNewDesc(e.target.value)}
-                                        placeholder="본 감사의 중점 점검 사항과 목적을 기록하세요..."
+                                        placeholder="중점적으로 확인할 내용과 감사 목적을 적어 주세요."
                                         className="w-full bg-white/5 border border-white/10 rounded-3xl px-6 py-5 text-[15px] font-medium text-white outline-none focus:ring-4 ring-blue-500/10 transition-all resize-none placeholder:text-slate-700"
                                     />
                                 </div>
@@ -549,13 +548,15 @@ export default function ExecutiveAdmin() {
                                     onClick={() => setIsPlanModalOpen(false)}
                                     className="px-10 py-5 text-slate-500 hover:text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all"
                                 >
-                                    Discard
+                                    
+                                    취소
                                 </button>
                                 <button
                                     onClick={handleAddPlan}
                                     className="px-12 py-5 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-blue-900/40 active:scale-95"
                                 >
-                                    Confirm Strategic Plan
+                                    
+                                    감사 계획 저장
                                 </button>
                             </div>
                         </div>

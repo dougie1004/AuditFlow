@@ -84,3 +84,19 @@ progress_dashboard.html
 regression_hashing_proof.html
 walkthrough.html
 scenario_regression_report_v1.json
+
+# Ephemeral isolated UI transport credential
+scratch/workflow-ui-session.json
+
+# Local automatic intake tests, credentials, backups and release artifacts
+scratch/auto-intake-backup-*/
+scratch/auto-intake-backup-current.json
+scratch/auto-intake-ui-session.json
+scratch/auto-intake-ui-previous.json
+.ui-test/
+.test-deps/
+.vite-auto-intake/
+releases/
+
+# PDF validation runtime
+scratch/native-pdf-deps/

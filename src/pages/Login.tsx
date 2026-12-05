@@ -14,10 +14,10 @@ const tiers = [
         name: "Lite",
         price: "9.9만 원",
         target: "5인 미만 사업장",
-        value: "진입 장벽 최소화",
+        value: "기본 기능으로 시작하기",
         features: [
-            "기본 룰셋 및 챗봇 감사",
-            "GenAI Core (100%)",
+            "기본 점검 기준과 AI 질문",
+            "AI 분석 기능",
             "전표 월 1,000행 제한",
             "문서 월 10건 제한"
         ],
@@ -31,8 +31,8 @@ const tiers = [
         target: "시리즈 A~B 스타트업",
         value: "AI 심층 분석 제공",
         features: [
-            "AI (Generative Core) 심층 분석",
-            "Profit Guard (이상징후 탐지)",
+            "AI 상세 분석",
+            "확인이 필요한 거래 찾기",
             "전표 월 5,000행 제한",
             "문서 월 50건 제한"
         ],
@@ -45,10 +45,10 @@ const tiers = [
         name: "Enterprise",
         price: "별도 견적",
         target: "중견기업 이상",
-        value: "맞춤형 커스터마이징",
+        value: "조직에 맞춘 기능 구성",
         features: [
-            "사내 전용 로직(Rule) 개발",
-            "Private 서버 구축 지원",
+            "사내 점검 기준 개발",
+            "전용 서버 구축 지원",
             "전표 무제한 처리",
             "도입비 500만원 별도"
         ],
@@ -95,13 +95,14 @@ export default function Login({ onLogin }: LoginProps) {
                     <div className="text-center space-y-4 mb-12">
                         <div className="inline-flex items-center gap-2 bg-white/5 border border-white/10 px-4 py-2 rounded-full mb-4">
                             <ShieldCheck className="text-blue-400 w-5 h-5" />
-                            <span className="text-[10px] font-black text-blue-200 uppercase tracking-[0.3em]">AuditFlow Strategic Management</span>
+                            <span className="text-[10px] font-black text-blue-200 uppercase tracking-[0.3em]">AuditFlow 감사 업무 관리</span>
                         </div>
                         <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter">
-                            Next-Gen <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">AI Compliance</span>
+                            
+                            자료 점검부터 보고서까지 <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">AI 감사 업무 지원</span>
                         </h1>
                         <p className="text-slate-400 text-lg max-w-2xl mx-auto font-medium">
-                            {step === 1 ? "계정에 접속하여 스마트 실사/진단을 시작하세요." : "귀하의 비즈니스 규모에 맞는 플랜을 선택하세요."}
+                            {step === 1 ? "로그인하고 감사 업무를 시작하세요." : "조직 규모와 필요한 기능에 맞는 요금제를 선택하세요."}
                         </p>
                     </div>
                 )}
@@ -114,7 +115,7 @@ export default function Login({ onLogin }: LoginProps) {
                             
                             <div className="space-y-4">
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1">Enterprise Email</label>
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1">업무용 이메일</label>
                                     <div className="relative">
                                         <input
                                             type="email"
@@ -129,7 +130,7 @@ export default function Login({ onLogin }: LoginProps) {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1">Security Token / Passcode</label>
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1">비밀번호</label>
                                     <div className="relative">
                                         <input
                                             type="password"
@@ -145,12 +146,13 @@ export default function Login({ onLogin }: LoginProps) {
                             </div>
 
                             <button type="submit" className="w-full bg-blue-600 hover:bg-blue-500 text-white py-5 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-900/50 transition-all active:scale-[0.98] flex items-center justify-center gap-2 border border-blue-400/20">
-                                대시보드 접속 <ArrowRight size={16} />
+                                
+                                로그인 <ArrowRight size={16} />
                             </button>
 
                             <div className="relative flex items-center py-2">
                                 <div className="flex-grow border-t border-white/5"></div>
-                                <span className="flex-shrink mx-4 text-[9px] font-black text-slate-600 uppercase tracking-widest">Or SSO Login</span>
+                                <span className="flex-shrink mx-4 text-[9px] font-black text-slate-600 uppercase tracking-widest">다른 계정으로 로그인</span>
                                 <div className="flex-grow border-t border-white/5"></div>
                             </div>
 
@@ -164,7 +166,7 @@ export default function Login({ onLogin }: LoginProps) {
                             </div>
 
                             <div className="text-center pt-4">
-                                <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest">Secured by <span className="text-emerald-500">Supabase Auth</span></p>
+                                <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest">회사 계정으로 로그인하세요.</p>
                             </div>
                         </form>
 
@@ -174,7 +176,8 @@ export default function Login({ onLogin }: LoginProps) {
                             className="w-full py-4 rounded-[20px] border border-white/5 bg-white/[0.02] text-slate-500 hover:text-white hover:bg-white/5 transition-all text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-center gap-2 group"
                         >
                             <Sparkles size={14} className="group-hover:text-amber-400 transition-colors" />
-                            Quick Demo Mode (Skip Auth)
+                            
+                            로그인 없이 예시 화면 보기
                         </button>
                     </div>
                 )}
@@ -190,7 +193,8 @@ export default function Login({ onLogin }: LoginProps) {
                             >
                                 {tier.highlight && (
                                     <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest px-4 py-1.5 rounded-full shadow-lg border border-blue-400/50">
-                                        전문가 추천
+                                        
+                                        추천 요금제
                                     </div>
                                 )}
                                 <div className="flex justify-between items-start mb-8">
@@ -228,7 +232,7 @@ export default function Login({ onLogin }: LoginProps) {
                     <div className="max-w-2xl mx-auto">
                         <div className="bg-white/10 border border-white/20 rounded-[40px] p-12 backdrop-blur-2xl shadow-2xl relative">
                             <button onClick={() => setStep(2)} className="absolute top-8 left-8 text-slate-500 hover:text-white flex items-center gap-2 text-xs font-black uppercase tracking-widest">
-                                <ChevronLeft size={16} /> 플랜 변경하기
+                                <ChevronLeft size={16} />  요금제 바꾸기
                             </button>
 
                             <div className="text-center space-y-8 pt-6">
@@ -237,21 +241,21 @@ export default function Login({ onLogin }: LoginProps) {
                                 </div>
                                 <div className="space-y-2">
                                     <h2 className="text-3xl font-black text-white">결제 승인 요청</h2>
-                                    <p className="text-slate-400 font-medium">선택하신 <span className="text-white font-bold">[{selectedTier} Plan]</span>에 대한 구독 결제를 진행합니다.</p>
+                                    <p className="text-slate-400 font-medium">선택한 <span className="text-white font-bold">[{selectedTier}  요금제]</span>에 대한 구독 결제를 진행합니다.</p>
                                 </div>
 
                                 <div className="bg-white/5 rounded-3xl p-8 border border-white/10 text-left space-y-4">
                                     <div className="flex justify-between items-center text-sm font-bold">
-                                        <span className="text-slate-500 uppercase tracking-widest text-[10px]">Merchant</span>
+                                        <span className="text-slate-500 uppercase tracking-widest text-[10px]">판매자</span>
                                         <span className="text-white">ComplianceFlow Korea</span>
                                     </div>
                                     <div className="flex justify-between items-center text-sm font-bold">
-                                        <span className="text-slate-500 uppercase tracking-widest text-[10px]">Product Tier</span>
-                                        <span className="text-blue-400 font-black">{selectedTier} (Annual Pack)</span>
+                                        <span className="text-slate-500 uppercase tracking-widest text-[10px]">선택한 요금제</span>
+                                        <span className="text-blue-400 font-black">{selectedTier}  연간 이용</span>
                                     </div>
                                     <div className="h-[1px] bg-white/10 my-2" />
                                     <div className="flex justify-between items-end">
-                                        <span className="text-slate-500 uppercase tracking-widest text-[10px] font-black pb-1">Total Due</span>
+                                        <span className="text-slate-500 uppercase tracking-widest text-[10px] font-black pb-1">결제 예정 금액</span>
                                         <span className="text-4xl font-black text-white">{tiers.find(t => t.id === selectedTier)?.price}</span>
                                     </div>
                                 </div>
@@ -264,16 +268,18 @@ export default function Login({ onLogin }: LoginProps) {
                                     >
                                         {isProcessing ? (
                                             <>
-                                                <Loader2 className="animate-spin" /> 거래 검증 중...
+                                                <Loader2 className="animate-spin" />  결제 정보를 확인하고 있습니다.
                                             </>
                                         ) : (
                                             <>
-                                                보안 결제 시작 <Sparkles size={18} />
+                                                
+                                                결제 진행 <Sparkles size={18} />
                                             </>
                                         )}
                                     </button>
                                     <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">
-                                        * 실제 실습용 가상 결제 화면입니다. 결제가 승인되면 모든 실사/진단 엔진이 하드웨어에 배포됩니다.
+                                        
+                                        이 화면은 결제 과정을 보여주는 예시입니다. 실제로 요금이 청구되거나 기능이 설치되지는 않습니다.
                                     </p>
                                 </div>
                             </div>
@@ -289,7 +295,8 @@ export default function Login({ onLogin }: LoginProps) {
                         <ShieldCheck size={24} className="text-slate-500" />
                     </div>
                     <span className="text-slate-500 text-[10px] font-bold uppercase tracking-[0.4em]">
-                        ComplianceFlow Strategic Engine V4.0 // Secured by ComplianceFlow AES-256
+                        
+                        AuditFlow 요금제 안내
                     </span>
                 </div>
             </div>

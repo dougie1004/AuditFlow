@@ -34,7 +34,7 @@ pub fn get_auth_status(app_handle: tauri::AppHandle) -> Result<serde_json::Value
     ).ok();
 
     if let Some(name) = user_name {
-        let email: String = conn.query_row("SELECT value FROM settings WHERE key = 'user_email'", [], |r| r.get(0)).unwrap_or_default();
+        let email: String = conn.query_row("SELECT value FROM settings WHERE key = 'user_email'", [], |r| r.get(0)).map_err(|_| "Registered user email is missing or unreadable".to_string())?;
         let tier: String = conn.query_row("SELECT value FROM settings WHERE key = 'user_tier'", [], |r| r.get(0)).unwrap_or_else(|_| "Trial".to_string());
         
         Ok(json!({ "is_registered": true, "user": { "name": name, "email": email, "tier": tier } }))
@@ -101,7 +101,7 @@ pub async fn run_audit_analysis(app_handle: AppHandle, projectType: String, enab
     println!(">>> [Engine] Using Database at: {:?}", db_path);
     
     // [INCREMENTAL CHECK] Determine if we are analyzing ALL files or specific ones
-    let specific_targets = targetFileIds.clone().unwrap_or_default();
+    let specific_targets = targetFileIds.clone().unwrap_or_default(); // ALLOW_MOCK: optional filter; None explicitly means all files, not a fabricated verdict.
     let is_incremental = !specific_targets.is_empty();
     
     app_handle.emit("analysis-progress", json!({ "progress": 5, "message": if is_incremental { "선택된 데이터에 대한 증분 분석 준비 중..." } else { "전체 데이터 재설정 및 분석 준비 중..." }, "step": 0 })).ok();
@@ -932,8 +932,9 @@ pub fn get_audit_issues(app_handle: AppHandle, projectType: String) -> Result<Ve
     let mapper = |r: &rusqlite::Row| {
         Ok(AuditIssue { 
             id: r.get(0)?, issue_title: r.get(1)?, description: r.get(2)?, severity: r.get(3)?, 
-            raw_row_data: r.get(4).ok(), row_index: r.get(5)?, detected_at: r.get(6)?,
-            recommendations: r.get(7).unwrap_or_default(), evidence_quote: r.get(8).unwrap_or_default(),
+            raw_row_data: r.get(4).ok(), row_index: r.get::<_, Option<i32>>(5)?.unwrap_or(-1), // ALLOW_MOCK: -1 means no single source row for grouped findings.
+              detected_at: r.get(6)?,
+            recommendations: r.get::<_, Option<String>>(7)?.unwrap_or_default(), evidence_quote: r.get::<_, Option<String>>(8)?.unwrap_or_default(), // ALLOW_MOCK: optional display text; SQL errors propagate and no finding is invented.
             audit_id: r.get(9).ok(), evidence_image: r.get(10).ok(),
             status: r.get(11).unwrap_or_else(|_| "Open".to_string()),
             assignee: r.get(12).ok(), due_date: r.get(13).ok(),
@@ -951,7 +952,7 @@ pub fn get_audit_issues(app_handle: AppHandle, projectType: String) -> Result<Ve
     }.map_err(|e| e.to_string())?;
 
     let mut list = Vec::new(); 
-    for r in rows_res { if let Ok(issue) = r { list.push(issue); } }
+    for r in rows_res { list.push(r.map_err(|e| e.to_string())?); }
     Ok(list)
 }
 
@@ -1010,8 +1011,9 @@ pub fn get_audit_history(app_handle: AppHandle, status_filter: Option<String>) -
     let mapper = |r: &rusqlite::Row| {
         Ok(AuditIssue { 
             id: r.get(0)?, issue_title: r.get(1)?, description: r.get(2)?, severity: r.get(3)?, 
-            raw_row_data: r.get(4).ok(), row_index: r.get(5)?, detected_at: r.get(6)?,
-            recommendations: r.get(7).unwrap_or_default(), evidence_quote: r.get(8).unwrap_or_default(),
+            raw_row_data: r.get(4).ok(), row_index: r.get::<_, Option<i32>>(5)?.unwrap_or(-1), // ALLOW_MOCK: -1 means no single source row for grouped findings.
+              detected_at: r.get(6)?,
+            recommendations: r.get::<_, Option<String>>(7)?.unwrap_or_default(), evidence_quote: r.get::<_, Option<String>>(8)?.unwrap_or_default(), // ALLOW_MOCK: optional display text; SQL errors propagate and no finding is invented.
             audit_id: r.get(9).ok(), evidence_image: r.get(10).ok(),
             status: r.get(11).unwrap_or_else(|_| "Open".to_string()),
             assignee: r.get(12).ok(), due_date: r.get(13).ok(),
@@ -1023,7 +1025,7 @@ pub fn get_audit_history(app_handle: AppHandle, status_filter: Option<String>) -
     };
     let rows_res = stmt.query_map([], mapper).map_err(|e| e.to_string())?;
     let mut list = Vec::new();
-    for r in rows_res { if let Ok(issue) = r { list.push(issue); } }
+    for r in rows_res { list.push(r.map_err(|e| e.to_string())?); }
     Ok(list)
 }
 
@@ -1073,7 +1075,7 @@ pub fn get_audit_plans(app_handle: AppHandle, year: i32) -> Result<Vec<AuditPlan
     let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
     let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
     let mut stmt = conn.prepare("SELECT id, year, audit_domain, risk_score, strategic_importance, resource_days, status, description FROM audit_plans WHERE year = ?1 ORDER BY risk_score DESC").map_err(|e| e.to_string())?;
-    let rows = stmt.query_map(params![year], |r| Ok(AuditPlan { id: r.get(0)?, year: r.get(1)?, audit_domain: r.get(2)?, risk_score: r.get(3)?, strategic_importance: r.get(4)?, resource_days: r.get(5)?, status: r.get(6)?, description: r.get(7).unwrap_or_default() })).map_err(|e| e.to_string())?;
+    let rows = stmt.query_map(params![year], |r| Ok(AuditPlan { id: r.get(0)?, year: r.get(1)?, audit_domain: r.get(2)?, risk_score: r.get(3)?, strategic_importance: r.get(4)?, resource_days: r.get(5)?, status: r.get(6)?, description: r.get::<_, Option<String>>(7)?.unwrap_or_default() /* ALLOW_MOCK: optional plan description; SQL errors propagate, no verdict default. */ })).map_err(|e| e.to_string())?;
     let mut list = Vec::new(); for r in rows { if let Ok(p) = r { list.push(p); } }
     Ok(list)
 }
@@ -1290,10 +1292,14 @@ pub fn delete_audit_file(app_handle: AppHandle, id: i64) -> Result<String, Strin
 #[tauri::command]
 #[allow(non_snake_case)]
 pub fn delete_audit_project(app_handle: AppHandle, projectId: String) -> Result<String, String> {
+    let _intake_guard = crate::auto_intake::operation_guard()?;
     let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
     let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
     let title: String = conn.query_row("SELECT title FROM audit_projects WHERE id = ?1", params![&projectId], |r| r.get(0)).unwrap_or_else(|_| "".to_string());
     
+    conn.execute("DELETE FROM auto_intake_jobs WHERE project_id=?1",params![&projectId]).map_err(|e|e.to_string())?;
+    conn.execute("DELETE FROM auto_intake_folders WHERE project_id=?1",params![&projectId]).map_err(|e|e.to_string())?;
+    conn.execute("DELETE FROM audit_reports WHERE project_id = ?1", params![&projectId]).map_err(|e| e.to_string())?;
     let _ = conn.execute("DELETE FROM audit_issues WHERE project_type = ?1 OR audit_id = ?1", params![&projectId]);
     let _ = conn.execute("DELETE FROM audit_projects WHERE id = ?1", params![&projectId]);
 
@@ -1488,20 +1494,20 @@ pub fn update_project_metadata(app_handle: AppHandle, projectId: String, plannin
 #[tauri::command]
 pub fn create_audit_project(app_handle: AppHandle, mut project: AuditProject) -> Result<String, String> {
     let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
-    let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+    let mut conn = Connection::open(db_path).map_err(|e| e.to_string())?;
     let now = Local::now();
     let yyyymm = now.format("%Y%m").to_string();
-    let seq = now.format("%H%M%S").to_string();
     let today = now.format("%Y-%m-%d").to_string(); // Default to TODAY
     
-    if project.id == "new" || project.id.is_empty() { project.id = format!("REG_{}_{}", yyyymm, seq); }
+    if project.id == "new" || project.id.is_empty() { project.id = format!("REG_{}_{}", yyyymm, uuid::Uuid::new_v4()); }
     project.status = "Planning".to_string(); project.progress_pct = 0;
     
     // Default dates if empty
     if project.start_date.is_empty() { project.start_date = today.clone(); }
     if project.end_date.is_empty() { project.end_date = today.clone(); }
 
-    conn.execute("INSERT OR REPLACE INTO audit_projects (id, title, status, progress_pct, start_date, end_date, lead_auditor, planning_start, planning_end, fieldwork_start, fieldwork_end, reporting_start, reporting_end, audit_scope, created_at, findings_count, risk_score, valuation_tier, entity_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)", 
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    tx.execute("INSERT INTO audit_projects (id, title, status, progress_pct, start_date, end_date, lead_auditor, planning_start, planning_end, fieldwork_start, fieldwork_end, reporting_start, reporting_end, audit_scope, created_at, findings_count, risk_score, valuation_tier, entity_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
         params![project.id, project.title, project.status, project.progress_pct, project.start_date, project.end_date, project.lead_auditor, 
         project.planning_start.unwrap_or(today.clone()), project.planning_end.unwrap_or(today.clone()),
         project.fieldwork_start.unwrap_or(today.clone()), project.fieldwork_end.unwrap_or(today.clone()),
@@ -1516,19 +1522,20 @@ pub fn create_audit_project(app_handle: AppHandle, mut project: AuditProject) ->
 
     // [FIX] Automatically create a Default Session for the new project
     // This prevents the "No Active Session" issue for manual test projects.
-    let session_id = format!("ses-{}-{}", yyyymm, seq);
-    conn.execute(
+    let session_id = format!("ses-{}", uuid::Uuid::new_v4());
+    tx.execute(
         "INSERT INTO audit_session (id, project_id, name, period_start, period_end, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             &session_id,
             &project.id,
-            format!("{} - Initial Session", &project.title),
+            format!("{} 자료 검토", &project.title),
             &project.start_date,
             &project.end_date,
             "OPEN"
         ]
     ).map_err(|e| e.to_string())?;
 
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(project.id)
 }
 
@@ -1536,12 +1543,15 @@ pub fn create_audit_project(app_handle: AppHandle, mut project: AuditProject) ->
 
 #[tauri::command]
 pub fn reset_database(app_handle: AppHandle) -> Result<String, String> {
+    let _intake_guard = crate::auto_intake::operation_guard()?;
     let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
     let mut conn = Connection::open(db_path).map_err(|e| e.to_string())?;
     
     // [CONSTITUTIONAL ACT] Forceful cleanup requires disabling FK checks temporarily
     let _ = conn.execute("PRAGMA foreign_keys = OFF", []);
     
+    conn.execute("DELETE FROM auto_intake_jobs",[]).map_err(|e|e.to_string())?;
+    conn.execute("DELETE FROM auto_intake_folders",[]).map_err(|e|e.to_string())?;
     // 1. Level 3: Leaf Nodes (Review, Relations, Events, Cases, Signals)
     let _ = conn.execute("DELETE FROM review_tasks", []);
     let _ = conn.execute("DELETE FROM re_evaluation_event", []);
@@ -1562,6 +1572,7 @@ pub fn reset_database(app_handle: AppHandle) -> Result<String, String> {
     let _ = conn.execute("DELETE FROM scenario_catalog", []);
     let _ = conn.execute("DELETE FROM custom_scenarios", []);
     
+    conn.execute("DELETE FROM audit_reports", []).map_err(|e| e.to_string())?;
     // 3. Level 1: Roots (Projects, Universe, Plans)
     let _ = conn.execute("DELETE FROM audit_projects", []);
     let _ = conn.execute("DELETE FROM audit_universe", []);
@@ -1857,7 +1868,7 @@ pub async fn generate_audit_priorities(app_handle: AppHandle) -> Result<String, 
 
 #[tauri::command]
 pub fn get_google_maps_key() -> String {
-    crate::ai::get_api_key()
+    String::new() // Never expose the AI provider credential to a browser Maps script.
 }
 
 #[tauri::command]
@@ -1974,7 +1985,7 @@ pub async fn execute_project_analysis(app_handle: AppHandle, project_id: Option<
 
     for (_i, f) in findings_raw.iter().enumerate() {
         let cat = f.get("category").and_then(|v| v.as_str()).unwrap_or("기타").to_string();
-        let sev = f.get("severity").and_then(|v| v.as_str()).unwrap_or("Medium").to_string();
+        let sev = crate::constitution::guard_field(f.get("severity").and_then(|v| v.as_str()), "severity")?.to_string();
         let desc = f.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let evid = f.get("evidence").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let reco = f.get("recommendation").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -2253,97 +2264,22 @@ pub async fn generate_risk_summary(app_handle: AppHandle) -> Result<String, Stri
 #[tauri::command]
 #[allow(non_snake_case)]
 pub async fn generate_professional_report(app_handle: AppHandle, projectId: String) -> Result<String, String> {
-    let (findings_str, financial_summary, clarification_summary) = {
-        let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
-        let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
-        
-        // 1. Fetch Findings
-        let mut stmt = conn.prepare("SELECT issue_title, description, severity, status, manager_comment FROM audit_issues WHERE (project_type = ?1 OR audit_id = ?1) AND status != 'Dismissed'").map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(params![projectId], |r| {
-             Ok(format!("- [등급: {}] {} (상태: {})\n  세부내역: {}\n  검토의견: {}", 
-                r.get::<_, String>(2).unwrap_or("Unknown".into()),
-                r.get::<_, String>(0).unwrap_or("Untitled".into()),
-                r.get::<_, String>(3).unwrap_or("Open".into()),
-                r.get::<_, String>(1).unwrap_or("".into()),
-                r.get::<_, Option<String>>(4).unwrap_or(Some("".into())).unwrap_or_default()
-             ))
-        }).map_err(|e| e.to_string())?;
-        
-        let mut findings = Vec::new();
-        for r in rows { if let Ok(s) = r { findings.push(s); } }
-        
-        if findings.is_empty() { return Err("보고서를 생성할 지적 사항이 없습니다. 먼저 시뮬레이션이나 데이터 분석을 수행해 주세요.".into()); }
-        
-        // 2. Fetch Financial Summary
-        let summary_json = get_dashboard_summary(app_handle.clone(), Some(projectId.clone())).ok();
-        let financial_info = summary_json.as_ref().map(|s| {
-            let actual_detected = s["actual_detected_value"].as_i64().unwrap_or(0);
-            let potential_impact = s["potential_impact_value"].as_i64().unwrap_or(0);
-            let risk_score = s["risk_score"].as_i64().unwrap_or(0);
-            
-            format!(
-                "식별된 직접 위반 금액: 약 {}원 / 전사적 리스크 노출액: 약 {}원 / 종합 리스크 점수: {}",
-                actual_detected.to_formatted_string(&Locale::ko),
-                potential_impact.to_formatted_string(&Locale::ko),
-                risk_score
-            )
-        }).unwrap_or_else(|| "재무 데이터 집계 중".to_string());
+    let db_path = app_handle.path().app_data_dir().map_err(|e| e.to_string())?.join("audit_data_v4.db");
+    let mut conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    let report = crate::reporting::build_report(&tx, &projectId)?;
+    // The evidence-backed report remains available without an AI/network dependency.
+    crate::reporting::save_report(&tx, &projectId, &report)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(report)
+}
 
-        // 3. Fetch Clarification Loop Status
-        // Join with audit_issues to filter by project
-        let mut clar_stmt = conn.prepare("
-            SELECT COUNT(*), 
-                   SUM(CASE WHEN c.status = 'ANSWERED' OR c.status = 'RESOLVED' THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN c.status = 'PENDING' THEN 1 ELSE 0 END)
-            FROM clarification_request c
-            JOIN audit_issues i ON c.issue_id = i.id
-            WHERE (i.project_type = ?1 OR i.audit_id = ?1)
-        ").map_err(|e| e.to_string())?;
-        
-        let clar_info = clar_stmt.query_row(params![projectId], |r| {
-            let total: i64 = r.get(0)?;
-            let answered: i64 = r.get::<_, Option<i64>>(1)?.unwrap_or(0);
-            let pending: i64 = r.get::<_, Option<i64>>(2)?.unwrap_or(0);
-            Ok(format!("총 소명 요청: {}건 (답변 완료: {}건, 미답변: {}건)", total, answered, pending))
-        }).unwrap_or_else(|_| "소명 요청 이력 없음".to_string());
-
-        (findings.join("\n\n"), financial_info, clar_info)
-    };
-
-    let prompt = format!(
-        "당신은 선임 감사인(Senior Auditor)이자 전략 컨설턴트입니다. 다음 데이터를 바탕으로 경영진을 위한 'Audit Executive Summary'를 한국어로 작성하십시오.
-
-        [분석 데이터 요약]
-        - 재무 임팩트: {}
-        - 소명 대응 현황: {}
-
-        [상세 발견 사항 요역]
-        {}
-
-        [보고서 구성 필수 지시 - 법무 실드(Liability Shield) 극대화]
-        1. **경영진 관점**: 단순한 위반 건수를 나열하지 말고, 발견된 리스크가 조직의 건전성에 미치는 '전략적 영향'을 기술하십시오.
-        2. **소명 현황 분석**: 소명 완료율을 언급하며 현업 부서의 협조도 및 통제 환경을 성숙도를 평가하십시오.
-        3. **법무 리스크 차단 (Liability Shield - 필수 수호)**:
-           - 본 보고서가 시스템 준수를 '인증'하거나 '통과(Pass)'했다는 확정적 표현을 절대 사용하지 마십시오.
-           - 대신, 반드시 **'[COSO / ISO 37001 등 관련 컴플라이언스] 통제 영역에 대해 데이터 기반 테스트 및 이상치 모니터링을 정상적으로 수행 완료하였음'**과 같이 사실 관계 위주의 표현으로 정교화하여 작성하십시오.
-           - 보고서 최하단에 [법적 고지 (Disclaimer)] 섹션을 추가하여 본 감사 시뮬레이션 결과가 기업의 완벽한 규제 준수를 보증하는 것은 아니며, 통제성 테스트의 수행 결과만을 나타냄을 명시하십시오.
-        4. **포맷팅**: 
-           - 주요 발견 사항은 반드시 **Markdown Table** 형식을 사용하여 [순번 | 발생일 | 상태 | 재무영향 | 핵심이슈]로 요약하십시오.
-           - 'Critical' 등급 이슈는 별도의 강조 섹션을 만드십시오.
-        5. **구조**:
-           # 감사 결과 경영진 요약 보고서 (Executive Summary)
-           ## 1. 종합 진단 (Overall Assessment)
-           ## 2. 재무 및 운영 리스크 요약 (Risk Matrix)
-           ## 3. 핵심 발견 사항 및 소명 현황 (Key Findings & Clarifications)
-           ## 4. 감사인 권고 및 전략적 제언 (Recommendations)
-           ## 5. 법적 고지 (Disclaimer)
-
-        본 고지는 매우 권위 있고, 통찰력 있으되 격식 있는 감사 문체로 작성하십시오.", 
-        financial_summary, clarification_summary, findings_str
-    );
-
-    let response = crate::ai::call_gemini_direct(&prompt).await.map_err(|e| format!("AI Error: {}", e))?;
-    Ok(response)
+#[tauri::command]
+#[allow(non_snake_case)]
+pub fn get_latest_professional_report(app_handle: AppHandle, projectId: String) -> Result<Option<String>, String> {
+    let db_path = app_handle.path().app_data_dir().map_err(|e| e.to_string())?.join("audit_data_v4.db");
+    let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+    crate::reporting::latest_report(&conn, &projectId)
 }
 
 // --- PHASE 2: EXPERT TRANSPARENCY COMMANDS ---
@@ -2765,234 +2701,21 @@ pub fn get_relation_candidates(app_handle: AppHandle, projectId: Option<String>)
 
 #[tauri::command]
 pub fn ingest_material(app_handle: AppHandle, project_id: String, file_path: String) -> Result<Value, String> {
-    let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
-    println!(">>> [Ingestion] Writing to Database at: {:?}", db_path);
+    let _intake_guard = crate::auto_intake::operation_guard()?;
+    let db_path = app_handle.path().app_data_dir().map_err(|e| e.to_string())?.join("audit_data_v4.db");
     let mut conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
-    
-    let path = Path::new(&file_path);
-    if !path.exists() {
-        return Err("File not found.".to_string());
-    }
-    
-    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("unknown");
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-    
-    // 1. Identify Object Type
-    let mut object_type = match ext.as_str() {
-        "xlsx" | "xls" | "csv" => "LEDGER",
-        "eml" | "msg" => "EMAIL",
-        "pdf" | "docx" | "doc" => "DOC",
-        "txt" | "json" => "DATA",
-        _ => "OTHER"
-    };
-
-    if file_name.to_lowercase().contains("policy") || file_name.to_lowercase().contains("규정") {
-        object_type = "POLICY";
-    }
-
-    // 2. Extract Basic Material Headers/Metadata (Simulated Extraction)
-    let extracted_fields = match object_type {
-        "LEDGER" => {
-            // Attempt to read first row for headers
-            if let Ok(content) = crate::file_utils::read_any_file(path, &ext) {
-                let headers: Vec<&str> = content.lines().next().unwrap_or("").split(',').collect();
-                json!({ "headers": headers, "row_count_est": content.lines().count() }).to_string()
-            } else {
-                json!({ "error": "Extraction failed" }).to_string()
+    let result = crate::ingestion::material::persist_material(&mut conn, &project_id, Path::new(&file_path))?;
+    if result["duplicate"] != true {
+        let object_id = result["object_id"].as_str().ok_or("Missing stored object ID")?.to_string();
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = crate::audit_engine::analyze_ingested_object(app_handle, &object_id, &project_id) {
+                eprintln!("Structural analysis failed for {}: {}", object_id, error);
             }
-        },
-        _ => json!({ "file_name": file_name, "file_size": path.metadata().map(|m| m.len()).unwrap_or(0) }).to_string()
-    };
-
-    // 3. Save to Audit Memory Layer
-    let object_id = format!("obj-{}", uuid::Uuid::new_v4());
-    
-    // [REAL-TIME INGESTION] If it's a Ledger, process it immediately into entity_event
-    if object_type == "LEDGER" {
-        println!(">>> [INGESTION] Performing Real-Time Ingestion: {}", file_name);
-        use crate::ingestion::ledger_builder::LedgerBuilder;
-        use crate::ingestion::EventBuilder;
-        
-        let builder = LedgerBuilder { file_path: file_path.clone() };
-        let events = builder.build_events();
-        println!(">>> [INGESTION] Builder returned {} events to canonicalize.", events.len());
-        
-        let mut inserted = 0;
-        let mut fail_fk = 0;
-        let mut fail_other = 0;
-
-        // Initialize transaction for bulk insert
-        let tx = conn.transaction().map_err(|e| e.to_string())?;
-
-        for event in &events {
-            // 1. Ensure Entity exists (Canonical Resolution)
-            let _ = tx.execute(
-                "INSERT OR IGNORE INTO entity_master (id, entity_type, canonical_name, normalized_key, risk_score) VALUES (?1, 'VENDOR', ?2, ?3, 0.0)",
-                params![&event.entity_id, &event.entity_id, &event.entity_id.to_lowercase()]
-            );
-
-            // 2. Insert into Canonical Table (entity_event)
-            let res = tx.execute(
-                "INSERT INTO entity_event (id, entity_id, event_type, amount, event_date, description, source_object_id, is_flagged, risk_delta, source_type, metadata, account_code, account_name, debit, credit, net_amount) 
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, 0.0, 'LEDGER', ?8, ?9, ?10, ?11, ?12, ?13)",
-                params![
-                    event.id, 
-                    event.entity_id, 
-                    event.event_type, 
-                    event.amount.unwrap_or(0.0), 
-                    event.event_date, 
-                    event.description,
-                    &object_id, // Link to source object
-                    event.metadata,
-                    event.account_code,
-                    event.account_name,
-                    event.debit,
-                    event.credit,
-                    event.net_amount
-                ]
-            );
-
-            match res {
-                Ok(_) => inserted += 1,
-                Err(e) => {
-                    let err_str = e.to_string();
-                    if err_str.contains("FOREIGN KEY") { fail_fk += 1; }
-                    else { fail_other += 1; }
-                }
-            }
-        }
-
-        // Commit Bulk Insert Transaction
-        tx.commit().map_err(|e| e.to_string())?;
-
-        if inserted == 0 && !events.is_empty() {
-            return Err(format!("CRITICAL PERSISTENCE FAILURE: Builder returned {} events but 0 were inserted. Ingestion Aborted.", events.len()));
-        }
-
-        // Fetch Post-Ingestion Stats
-        let total_count: i64 = conn.query_row("SELECT COUNT(*) FROM entity_event", [], |r| r.get(0)).unwrap_or(0);
-        let distinct_accounts: i64 = conn.query_row("SELECT COUNT(DISTINCT account_code) FROM entity_event", [], |r| r.get(0)).unwrap_or(0);
-        let distinct_months: i64 = conn.query_row("SELECT COUNT(DISTINCT substr(event_date, 1, 7)) FROM entity_event", [], |r| r.get(0)).unwrap_or(0);
-
-        println!(">>> [INGESTION] Persistence Summary:");
-        println!("  - Inserted Row Count: {}", inserted);
-        println!("  - EntityEvent Total Count: {}", total_count);
-        println!("  - Distinct Account Count: {}", distinct_accounts);
-        println!("  - Distinct Month Count: {}", distinct_months);
-        
-        if fail_fk + fail_other > 0 {
-            println!("  - Failed Rows: {} (FK: {}, Other: {})", fail_fk + fail_other, fail_fk, fail_other);
-        }
-
-        // [PHASE 3] Populate account_month_profile cache
-        println!(">>> [INGESTION] Creating Monthly Aggregation Cache for Object: {}", object_id);
-        let _ = conn.execute(
-            "INSERT INTO account_month_profile (object_id, account_code, year_month, total_debit, total_credit, net_change, transaction_count)
-             SELECT source_object_id, account_code, substr(event_date, 1, 7) as ym,
-                    SUM(debit), SUM(credit), SUM(net_amount), COUNT(*)
-             FROM entity_event
-             WHERE source_object_id = ?1
-             GROUP BY account_code, ym",
-            params![&object_id]
-        );
+        });
     }
-
-
-    // Update metadata to include the file path so we don't lose it
-    let final_metadata = if extracted_fields.contains('{') {
-        let mut meta_v: Value = serde_json::from_str(&extracted_fields).unwrap_or(json!({}));
-        meta_v["file_path"] = json!(file_path);
-        meta_v.to_string()
-    } else {
-        json!({ "file_path": file_path, "raw": extracted_fields }).to_string()
-    };
-
-    conn.execute(
-        "INSERT INTO audit_object (id, object_type, source, extracted_fields, project_id) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![&object_id, object_type, "file", final_metadata, &project_id]
-    ).map_err(|e| e.to_string())?;
-
-    // [PHASE 5] Contextual Event Ingestion (Emails/Docs)
-    if object_type == "EMAIL" || object_type == "DOC" {
-        println!(">>> [INGESTION] Creating Contextual Events for: {}", object_type);
-        let _ = conn.execute(
-            "INSERT OR IGNORE INTO entity_master (id, entity_type, canonical_name, normalized_key, risk_score) VALUES ('SYSTEM_CONTEXT', 'SYSTEM', 'System Context', 'system_context', 0.0)",
-            params![]
-        );
-
-        let event_type = if object_type == "EMAIL" { "COMMUNICATION" } else { "DOCUMENT" };
-        let description = format!("{} Ingested: {}", object_type, file_name);
-        
-        conn.execute(
-            "INSERT INTO entity_event (id, entity_id, event_type, event_date, description, source_object_id, source_type, metadata) 
-             VALUES (?1, 'SYSTEM_CONTEXT', ?2, datetime('now'), ?3, ?4, ?5, ?6)",
-            params![
-                uuid::Uuid::new_v4().to_string(),
-                event_type,
-                description,
-                &object_id,
-                object_type,
-                json!({ "file_name": file_name, "auto_extracted": true }).to_string()
-            ]
-        ).ok();
-    }
-
-    // [DYNAMIC STATUS] Advance project stage once data collection starts
-    conn.execute(
-        "UPDATE audit_projects SET status = 'Fieldwork', progress_pct = MIN(100, progress_pct + 10) WHERE id = ?1 AND status = 'Planning'",
-        params![project_id]
-    ).ok();
-
-    // Increment progress for existing fieldwork projects
-    conn.execute(
-        "UPDATE audit_projects SET progress_pct = MIN(99, progress_pct + 5) WHERE id = ?1 AND status = 'Fieldwork'",
-        params![project_id]
-    ).ok();
-
-    // [PHASE 5] Automatic Review Queue & Relation Discovery
-    // 1. Policy Impact Check
-    if object_type == "POLICY" {
-        // Find latest active session for this project
-        if let Ok(session_id) = conn.query_row(
-            "SELECT id FROM audit_session WHERE project_id = ?1 AND status = 'OPEN' ORDER BY created_at DESC LIMIT 1",
-            rusqlite::params![project_id],
-            |row: &rusqlite::Row| row.get::<_, String>(0)
-        ) {
-            let task_id = uuid::Uuid::new_v4().to_string();
-            conn.execute(
-                "INSERT INTO review_tasks (id, session_id, object_id, reason, status, snapshot_data) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                rusqlite::params![task_id, session_id, object_id, format!("New policy uploaded: [{}]. Review its impact on existing ledger records.", file_name), "PENDING", extracted_fields]
-            ).ok();
-        }
-    }
-
-    // 2. Structural Risk Engine Trigger (Async Job) - Phase 2 Hook
-    let app_handle_task = app_handle.clone();
-    let obj_id_task = object_id.clone();
-    let proj_id_task = project_id.clone();
-
-    tauri::async_runtime::spawn(async move {
-        let start_time = std::time::Instant::now();
-        println!(">>> [ASYNC JOB] Starting Structural Analysis for Object: {}", obj_id_task);
-        
-        let result = crate::audit_engine::analyze_ingested_object(app_handle_task, &obj_id_task, &proj_id_task);
-        
-        let elapsed = start_time.elapsed();
-        match result {
-            Ok(_) => println!(">>> [ASYNC JOB] Completed Structural Analysis for Object: {} in {:?}", obj_id_task, elapsed),
-            Err(e) => eprintln!(">>> [ASYNC JOB] Analysis FAILED for Object: {}: {} (Time: {:?})", obj_id_task, e, elapsed),
-        }
-    });
-
-    println!(">>> [MEMORY LAYER] Object Ingested: {} (ID: {})", file_name, object_id);
-
-    Ok(json!({
-        "status": "INGESTED",
-        "object_id": object_id,
-        "object_type": object_type,
-        "file_name": file_name
-    }))
+    Ok(result)
 }
+
 
 #[tauri::command]
 #[allow(non_snake_case)]
@@ -3456,7 +3179,7 @@ pub fn promote_risk_v2(app_handle: tauri::AppHandle, sessionId: String, signalId
         ))
     ).map_err(|e| e.to_string())?;
 
-    let related_tx_str = related_tx_ids.unwrap_or_default();
+    let related_tx_str = related_tx_ids.unwrap_or_default(); // ALLOW_MOCK: optional relation metadata; existing signalId is used below.
     let object_id = if related_tx_str.starts_with('[') {
          related_tx_str.split('"').nth(1).unwrap_or(&signalId).to_string()
     } else if !related_tx_str.is_empty() {
@@ -3536,7 +3259,7 @@ pub fn get_gemini_api_key(app_handle: AppHandle) -> Result<String, String> {
     match key {
         Some(k) => {
             if k.len() > 10 {
-                Ok(format!("{}...{}", &k[0..4], &k[k.len()-4..]))
+                Ok("CONFIGURED".into())
             } else {
                 Ok("SET_BUT_INVALID".into())
             }
@@ -3757,7 +3480,7 @@ pub async fn get_ai_fraud_deep_dive(app_handle: AppHandle, issue_id: i64) -> Res
             row_index: r.get(5)?,
             detected_at: r.get::<_, Option<String>>(6)?.unwrap_or_default(),
             recommendations: r.get::<_, Option<String>>(7)?.unwrap_or_default(),
-            evidence_quote: r.get::<_, Option<String>>(8)?.unwrap_or_default(),
+            evidence_quote: r.get::<_, Option<String>>(8)?.unwrap_or_default(), // ALLOW_MOCK: absent optional text never asserts evidence exists.
             audit_id: r.get(9)?,
             evidence_image: r.get(10)?,
             status: r.get::<_, Option<String>>(11)?.unwrap_or_default(),

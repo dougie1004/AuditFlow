@@ -50,13 +50,16 @@ const VectorPreviewModal: React.FC<VectorPreviewProps> = ({ isOpen, onClose, raw
                         <ShieldCheck className="w-6 h-6 text-cyan-400" />
                         <div>
                             <h2 className="text-xl font-bold text-white tracking-wide flex items-center gap-3">
-                                AI 데이터 전송 시뮬레이션
+                                
+                                AI 분석용 정보 미리보기
                                 <span className="px-2 py-0.5 text-[10px] font-mono bg-cyan-500/20 text-cyan-300 rounded border border-cyan-500/30 tracking-widest uppercase">
-                                    Level 2 Privacy
+                                    
+                                    참고용 미리보기
                                 </span>
                             </h2>
                             <p className="text-sm text-slate-400 mt-1">
-                                실제 AI 서버로 전송되는 것은 텍스트가 아닌 <strong>추상화된 신호(Signal Vector)</strong>뿐입니다.
+                                
+                                이 화면은 원본에서 추출한 <strong>분석용 정보</strong>를 보여줍니다. 실제 전송 내용은 사용하는 AI 기능에 따라 다를 수 있습니다.
                             </p>
                         </div>
                     </div>
@@ -75,14 +78,15 @@ const VectorPreviewModal: React.FC<VectorPreviewProps> = ({ isOpen, onClose, raw
                     <div className="flex flex-col gap-4 min-w-0 h-full overflow-hidden">
                         <div className="flex items-center gap-2 text-rose-400 font-semibold mb-2 shrink-0">
                             <Database className="w-4 h-4" />
-                            <span>원본 데이터 (Local Only)</span>
+                            <span>원본 자료</span>
                         </div>
                         <div className="bg-slate-900/80 p-6 rounded-xl border border-rose-500/20 shadow-inner h-full font-mono text-sm text-slate-300 leading-relaxed whitespace-pre-wrap break-all overflow-y-auto custom-scrollbar relative group">
                             {rawText}
                             <div className="absolute inset-0 bg-rose-500/5 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl pointer-events-none" />
                         </div>
                         <div className="text-xs text-rose-500/70 text-center shrink-0">
-                            * 이 데이터는 절대 외부 서버로 전송되지 않습니다.
+                            
+                            AI 기능을 사용하기 전 개인정보 가림 설정과 전송 내용을 확인해 주세요.
                         </div>
                     </div>
                     {/* Center: Transformation Arrow */}
@@ -91,14 +95,14 @@ const VectorPreviewModal: React.FC<VectorPreviewProps> = ({ isOpen, onClose, raw
                         <div className="p-3 rounded-full bg-slate-800 border border-slate-700 shadow-xl z-10 animate-pulse">
                             <ArrowRight className="w-6 h-6 text-cyan-400" />
                         </div>
-                        <span className="text-xs font-mono tracking-widest uppercase">Signal Vectorization</span>
+                        <span className="text-xs font-mono tracking-widest uppercase">분석용 정보 추출</span>
                     </div>
 
                     {/* Right: Vector Data (AI View) */}
                     <div className="flex flex-col gap-4">
                         <div className="flex items-center gap-2 text-cyan-400 font-semibold mb-2">
                             <Eye className="w-4 h-4" />
-                            <span>AI가 보는 신호 (Cloud Payload)</span>
+                            <span>AI 분석에 참고할 정보</span>
                         </div>
 
                         {loading ? (
@@ -109,7 +113,7 @@ const VectorPreviewModal: React.FC<VectorPreviewProps> = ({ isOpen, onClose, raw
                             <div className="bg-slate-900/80 p-5 rounded-xl border border-cyan-500/20 h-full flex flex-col gap-4 font-mono text-sm overflow-y-auto">
                                 {/* 1. Signals */}
                                 <div>
-                                    <div className="text-xs text-slate-500 uppercase mb-2">Detected Signals</div>
+                                    <div className="text-xs text-slate-500 uppercase mb-2">추출한 정보</div>
                                     <div className="flex flex-wrap gap-2">
                                         {vectorData.extracted_signals.length > 0 ? (
                                             vectorData.extracted_signals.map((sig, idx) => {
@@ -127,14 +131,14 @@ const VectorPreviewModal: React.FC<VectorPreviewProps> = ({ isOpen, onClose, raw
                                                 );
                                             })
                                         ) : (
-                                            <span className="text-slate-600 italic">No significant signals detected.</span>
+                                            <span className="text-slate-600 italic">뚜렷한 특징을 찾지 못했습니다.</span>
                                         )}
                                     </div>
                                 </div>
 
                                 {/* 2. Hash */}
                                 <div>
-                                    <div className="text-xs text-slate-500 uppercase mb-2">Evidence Hash (Zero-Knowledge)</div>
+                                    <div className="text-xs text-slate-500 uppercase mb-2">자료 식별값</div>
                                     <div className="break-all text-[10px] text-slate-400 bg-black/30 p-2 rounded">
                                         {vectorData.evidence_hash}
                                     </div>
@@ -142,18 +146,19 @@ const VectorPreviewModal: React.FC<VectorPreviewProps> = ({ isOpen, onClose, raw
 
                                 {/* 3. Snippet Check */}
                                 <div>
-                                    <div className="text-xs text-slate-500 uppercase mb-2">Raw Text Snippet</div>
+                                    <div className="text-xs text-slate-500 uppercase mb-2">참고한 원문</div>
                                     <div className={`p-2 rounded text-xs border ${vectorData.masked_snippet === null ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-red-500/10 border-red-500/30 text-red-400'}`}>
-                                        {vectorData.masked_snippet === null ? "✅ NONE (Safe)" : "❌ LEAK DETECTED"}
+                                        {vectorData.masked_snippet === null ? "✅ NONE (Safe)" : "개인정보가 남아 있을 수 있습니다"}
                                     </div>
                                 </div>
                             </div>
                         ) : (
-                            <div className="text-slate-500 text-center mt-10">데이터 로드 실패</div>
+                            <div className="text-slate-500 text-center mt-10">자료를 불러오지 못했습니다.</div>
                         )}
 
                         <div className="text-xs text-cyan-500/70 text-center">
-                            * AI는 오직 이 신호들만 보고 추론합니다.
+                            
+                            이 미리보기만으로 실제 AI 전송 내용을 모두 확인할 수는 없습니다.
                         </div>
                     </div>
 

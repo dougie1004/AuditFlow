@@ -1,3 +1,4 @@
+import { plainAuditText } from '../lib/audit-language';
 import React, { useState, useEffect } from "react";
 import { Check, X, AlertTriangle, Edit2, ChevronDown, ChevronUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -49,14 +50,14 @@ const StagingTable: React.FC<StagingTableProps> = ({ data, onUpdateRow, onApprov
         <table className="w-full text-left text-sm text-slate-300">
           <thead>
             <tr className="border-b border-white/5 bg-black/20 text-xs font-black uppercase tracking-widest text-slate-500">
-              <th className="p-4 w-12 text-center">Stat</th>
-              <th className="p-4">Date</th>
-              <th className="p-4">Vendor</th>
-              <th className="p-4 text-right">Amount</th>
-              <th className="p-4">Description</th>
-              <th className="p-4 w-48">Account (AI Mapped)</th>
-              <th className="p-4 w-24 text-center">Risk</th>
-              <th className="p-4 text-center w-32">Actions</th>
+              <th className="p-4 w-12 text-center">상태</th>
+              <th className="p-4">거래일</th>
+              <th className="p-4">거래처</th>
+              <th className="p-4 text-right">금액</th>
+              <th className="p-4">내용</th>
+              <th className="p-4 w-48">AI가 제안한 계정</th>
+              <th className="p-4 w-24 text-center">위험 수준</th>
+              <th className="p-4 text-center w-32">작업</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
@@ -96,8 +97,8 @@ const StagingTable: React.FC<StagingTableProps> = ({ data, onUpdateRow, onApprov
                   </td>
 
                   {/* Description */}
-                  <td className="p-4 text-slate-400 max-w-[200px] truncate" title={row.description}>
-                    {row.description}
+                  <td className="p-4 text-slate-400 max-w-[200px] truncate" title={plainAuditText(row.description)}>
+                    {plainAuditText(row.description)}
                   </td>
 
                   {/* Account (Editable) */}
@@ -175,14 +176,14 @@ const StagingTable: React.FC<StagingTableProps> = ({ data, onUpdateRow, onApprov
                         <button
                           onClick={() => onApprove(row.id)}
                           className="rounded-lg p-1.5 text-emerald-500 hover:bg-emerald-500/10"
-                          title="Approve"
+                          title="승인"
                         >
                           <Check className="h-4 w-4" />
                         </button>
                         <button
                           onClick={() => onReject(row.id)}
                           className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
-                          title="Reject"
+                          title="제외"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -197,7 +198,8 @@ const StagingTable: React.FC<StagingTableProps> = ({ data, onUpdateRow, onApprov
       </div>
       {data.length === 0 && (
         <div className="flex h-40 items-center justify-center text-slate-500">
-          No transactions pending review.
+          
+          검토를 기다리는 거래가 없습니다.
         </div>
       )}
     </div>

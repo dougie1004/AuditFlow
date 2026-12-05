@@ -1,3 +1,4 @@
+import { statusLabel, categoryLabel, plainAuditText } from '../lib/audit-language';
 import { useEffect, useState } from 'react';
 import { safeInvoke } from '../lib/tauri-bridge';
 import { useNavigate } from 'react-router-dom';
@@ -92,20 +93,20 @@ const Dashboard = () => {
             setActiveProject(projectId);
             navigate('/workspace');
         } else {
-            alert("이전 세션을 불러오는데 실패했습니다.");
+            alert("이전 작업 내용을 불러오지 못했습니다.");
         }
         setLoading(false);
     };
 
     const handleResetAll = async () => {
-        if (window.confirm("주의: 모든 프로젝트, 감사 발견 사항, 업로드된 파일 등 데이터베이스의 모든 내용이 초기화됩니다. 정말 진행하시겠습니까?")) {
+        if (window.confirm("모든 프로젝트와 검토 기록, 올린 파일 목록을 삭제할까요? 이 작업은 되돌릴 수 없습니다.")) {
             try {
                 setLoading(true);
                 const result = await safeInvoke<string>('reset_database');
                 console.log(">>> [Dashboard] Database reset success:", result);
                 setActiveProject(null);
                 await fetchData();
-                alert("모든 데이터가 성공적으로 초기화되었습니다.");
+                alert("모든 저장 자료를 삭제했습니다.");
             } catch (err) {
                 console.error("Reset Error:", err);
             } finally {
@@ -115,12 +116,12 @@ const Dashboard = () => {
     };
 
     const handleSimulate = async () => {
-        if (!window.confirm("감사 유니버스(Audit Universe)의 모든 조직에 대해 개별 감사 프로젝트 및 시뮬레이션 데이터를 생성하시겠습니까?\n(기존 데이터 위에 추가되며, 각 엔티티별로 독립된 프로젝트가 생성됩니다)")) return;
+        if (!window.confirm("등록된 모든 조직에 예시 프로젝트를 만들까요? 조직마다 별도 프로젝트가 추가되며 기존 자료는 유지됩니다.")) return;
         setLoading(true);
         try {
             const res = await safeInvoke('generate_annual_audit_data');
             console.log(res);
-            alert("시뮬레이션 완료: " + res);
+            alert("예시 자료를 만들었습니다: " + res);
             await fetchData();
         } catch (e: any) {
             console.error(e);
@@ -211,13 +212,13 @@ const Dashboard = () => {
                 const score = p.weightedRiskScore || 0;
                 const ratio = score / maxScore;
 
-                let stateLabel = 'Baseline';
-                if (ratio >= 0.75) stateLabel = 'Critical Anomaly';
-                else if (ratio >= 0.50) stateLabel = 'Pattern Detected';
-                else if (ratio >= 0.25) stateLabel = 'Deviation';
+                let stateLabel = '기본 검토 대상';
+                if (ratio >= 0.75) stateLabel = '우선 확인할 거래';
+                else if (ratio >= 0.50) stateLabel = '추가 확인이 필요한 거래';
+                else if (ratio >= 0.25) stateLabel = '평소와 다른 거래';
 
                 return {
-                    name: String(p.title || "Unknown Department"),
+                    name: String(p.title || "부서 미지정"),
                     size: score < 5 ? 50 : score * 10 + 20,
                     findingsCount: p.findings_count || 0,
                     signals: p.findings_count || 0,
@@ -282,8 +283,8 @@ const Dashboard = () => {
                     <div className="absolute inset-0 bg-blue-500/20 blur-2xl rounded-full animate-ping" />
                 </div>
                 <div className="space-y-2 text-center">
-                    <p className="text-white font-black uppercase tracking-[0.3em] text-sm italic">디지털 보안 체계 동기화 중</p>
-                    <p className="text-blue-400/60 text-[10px] font-bold animate-pulse">Gemini 3.0 인텔리전스 코어 분석 중...</p>
+                    <p className="text-white font-black uppercase tracking-[0.3em] text-sm italic">감사 현황을 불러오고 있습니다.</p>
+                    <p className="text-blue-400/60 text-[10px] font-bold animate-pulse">분석 결과를 불러오고 있습니다.</p>
                 </div>
             </div>
         </div>
@@ -305,31 +306,31 @@ const Dashboard = () => {
             <div className="max-w-[1600px] mx-auto space-y-8 relative z-10">
 
                 {/* ... Header ... */}
-                <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 border-b border-white/5 pb-10">
+                <header className="flex flex-col 2xl:flex-row justify-between items-start gap-6 border-b border-white/5 pb-10">
                     {/* ... (Header content skipped for brevity, keeping existing) ... */}
                     <div className="space-y-1">
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
                                 <div className={`w-1.5 h-1.5 rounded-full ${integrityStatus === 'passed' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500 animate-spin-slow'}`} />
                                 <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest">
-                                    {integrityStatus === 'passed' ? '시스템 무결성: 정상' : '무결성 검증 중...'}
+                                    {integrityStatus === 'passed' ? "시스템 점검 완료" : "시스템을 점검하고 있습니다."}
                                 </span>
                             </div>
                             <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-500/10 border border-blue-500/20 rounded-full">
                                 <ShieldCheck size={10} className="text-blue-400" />
-                                <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest">ID 보안 금고: 암호화됨</span>
+                                <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest">사용자 정보 보호</span>
                             </div>
                         </div>
                         <div className="flex items-center gap-2 mt-4">
                             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-[0_0_30px_rgba(37,99,235,0.3)] relative overflow-hidden group">
                                 <ShieldCheck className="w-6 h-6 text-white relative z-10" />
                             </div>
-                            <h1 className="text-3xl font-black text-white tracking-tighter uppercase italic">종합 감사 대시보드</h1>
+                            <h1 className="text-3xl font-black text-white tracking-tighter uppercase italic">감사 현황</h1>
                         </div>
-                        <p className="text-xs text-slate-500 font-bold tracking-[0.3em] uppercase opacity-70">AuditFlow 감사 실무 및 모니터링 시스템</p>
+                        <p className="text-xs text-slate-500 font-bold tracking-[0.3em] uppercase opacity-70">프로젝트 진행 상황과 검토할 항목을 확인하세요.</p>
                     </div>
 
-                    <div className="flex items-center gap-4 w-full md:w-auto">
+                    <div className="flex flex-wrap items-center gap-3 w-full 2xl:w-auto">
                         <div className="h-12 px-6 bg-white/5 backdrop-blur-xl border border-white/10 rounded-[18px] flex items-center gap-3 group hover:border-blue-500/50 transition-all cursor-pointer overflow-hidden">
                             <Globe className="w-4 h-4 text-blue-400 group-hover:animate-spin-slow" />
                             <select
@@ -337,7 +338,7 @@ const Dashboard = () => {
                                 onChange={(e) => handleAuditChange(e.target.value || null)}
                                 className="bg-transparent text-xs font-black text-white outline-none pr-6 cursor-pointer appearance-none uppercase tracking-widest min-w-[200px]"
                             >
-                                <option value="" className="bg-slate-900 font-black">전체 통합 감사 프로젝트</option>
+                                <option value="" className="bg-slate-900 font-black">전체 프로젝트</option>
                                 {projects.map(p => (
                                     <option key={p.id} value={p.id} className="bg-slate-900 font-black">{p.title}</option>
                                 ))}
@@ -346,28 +347,32 @@ const Dashboard = () => {
                         <button
                             onClick={handleResetAll}
                             className="h-12 px-5 bg-slate-800 hover:bg-rose-900/40 text-slate-400 hover:text-rose-500 font-black text-xs uppercase tracking-widest rounded-[18px] border border-white/10 hover:border-rose-500/50 transition-all flex items-center gap-3 group"
-                            title="모든 데이터 초기화"
+                            title="모든 저장 자료 삭제"
                         >
                             <Trash2 size={16} className="group-hover:animate-bounce" />
-                            초기화
+                            
+                            자료 삭제
                         </button>
                         <button
                             onClick={handleSimulate}
                             className="h-12 px-5 bg-slate-800 hover:bg-emerald-900/40 text-slate-400 hover:text-emerald-500 font-black text-xs uppercase tracking-widest rounded-[18px] border border-white/10 hover:border-emerald-500/50 transition-all flex items-center gap-3 group"
                         >
                             <Zap size={16} className="group-hover:fill-emerald-500" />
-                            Simulate
+                            
+                            예시 자료로 살펴보기
                         </button>
                         <button 
-                            onClick={() => navigate('/audit-report')} 
+                            onClick={() => navigate('/report')} 
                             className="h-12 px-6 bg-slate-800 text-slate-300 font-black text-xs uppercase tracking-widest rounded-[18px] border border-white/10 hover:bg-slate-700 hover:text-white transition-all flex items-center gap-3 active:scale-95"
                         >
                             <FileText size={14} className="text-blue-400" />
-                            감사 보고서 발행
+                            
+                            감사 보고서 보기
                         </button>
                         <button onClick={handleNewAudit} className="h-12 px-8 bg-blue-600 text-white font-black text-xs uppercase tracking-widest rounded-[18px] hover:bg-blue-500 transition-all shadow-[0_0_30px_rgba(37,99,235,0.4)] active:scale-95 flex items-center gap-3 whitespace-nowrap">
                             <ShieldCheck size={14} className="text-white" />
-                            새로운 감사 프로젝트 시작
+                            
+                            프로젝트 만들기
                         </button>
                     </div>
                 </header>
@@ -376,40 +381,40 @@ const Dashboard = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     {[
                         {
-                            label: "총 감사 증거 (Total Evidence)",
+                            label: "등록한 자료",
                             value: summary?.total_findings || 0,
-                            sub: "수집된 감사 증거",
+                            sub: "프로젝트에 저장한 자료",
                             trend: "up",
                             data: summary?.trends || [],
                             color: "text-blue-500",
                             areaColor: "#3b82f6",
                             path: "/workspace",
-                            formula: "시스템이 수집하고 분석하여 감사 조서에 기록한 총 증거 개수"
+                            formula: "프로젝트에 저장한 파일·문서 등 자료의 수입니다. 검토 항목 수와는 다릅니다."
                         },
                         {
-                            label: "AI 분석 이슈 (AI Issues)",
+                            label: "AI가 찾은 확인 사항",
                             value: summary?.critical_risks || 0,
-                            sub: "AI 자동 추출 이슈",
+                            sub: "확인할 항목",
                             trend: "up",
                             data: summary?.trends?.map(t => ({ ...t, value: t.value * 0.5 })) || [],
                             color: "text-emerald-500",
                             areaColor: "#10b981",
                             path: "/workspace",
-                            formula: "증거 간의 상관 관계를 AI가 추론하여 제안한 감사 착안 사항"
+                            formula: "추가로 확인할 항목 수입니다."
                         },
                         {
-                            label: "신뢰도 점수 (Confidence)",
+                            label: "프로젝트 진행률",
                             value: summary?.critical_coverage || "0%",
-                            sub: "감사 결론 신뢰도",
+                            sub: "프로젝트 진행 정도",
                             trend: "stable",
                             data: summary?.trends || [],
                             color: "text-indigo-400",
                             areaColor: "#818cf8",
                             path: "/workspace",
-                            formula: "전체 감사 범위 중 시스템이 인지하고 기록한 데이터의 완결성 지표"
+                            formula: "선택한 프로젝트가 어느 단계까지 진행됐는지 보여줍니다."
                         },
                         {
-                            label: "검토 대기 (Pending)",
+                            label: "검토 대기",
                             value: summary?.open_findings || 0,
                             sub: "검토 대기 항목",
                             trend: "down",
@@ -417,7 +422,7 @@ const Dashboard = () => {
                             color: "text-amber-400",
                             areaColor: "#f59e0b",
                             path: "/workspace",
-                            formula: "새로운 입증 자료 발생으로 인해 감사자의 재검토를 대기 중인 항목"
+                            formula: "추가 자료를 확인하거나 다시 검토해야 하는 항목입니다."
                         },
                     ].map((m, i) => (
                         <div
@@ -464,25 +469,14 @@ const Dashboard = () => {
                                             <span className={`text-[10px] font-black px-1.5 py-0.5 rounded bg-white/5 border border-white/10 ${m.color}`}>
                                                 {m.sub}
                                             </span>
-                                            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">Active Pulse</span>
+                                            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">점검 현황</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
                             {/* Verification Tooltip */}
-                            <div className="absolute -top-4 left-1/2 -translate-x-1/2 -translate-y-full w-64 bg-slate-900 border border-white/10 p-4 rounded-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 pointer-events-none shadow-2xl">
-                                <p className="text-[9px] font-black text-blue-400 uppercase tracking-widest mb-2 flex items-center gap-2">
-                                    <ShieldCheck size={12} /> 데이터 무결성 검증 (Integrity)
-                                </p>
-                                <p className="text-[10px] text-slate-300 font-mono leading-relaxed bg-black/40 p-2 rounded-lg border border-white/5">
-                                    {m.formula}
-                                </p>
-                                <div className="mt-2 flex items-center gap-1.5 text-[8px] font-bold text-emerald-500">
-                                    <CheckCircle2 size={10} /> 감사 데이터베이스 대조 및 내부 통제 검증 완료
-                                </div>
-                                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-full w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-slate-900"></div>
-                            </div>
+                            
                         </div>
                     ))}
                 </div>
@@ -492,9 +486,9 @@ const Dashboard = () => {
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                             <div className="w-1 h-6 bg-rose-500 rounded-full" />
-                            <h3 className="text-xl font-black text-white tracking-tight uppercase italic">핵심 리스크 프로젝트 (High Risk Priority)</h3>
+                            <h3 className="text-xl font-black text-white tracking-tight uppercase italic">먼저 확인할 프로젝트</h3>
                         </div>
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest opacity-60">Top 4 Critical Audits</span>
+                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest opacity-60">우선 검토 대상 {Math.min(sortedProjects.length, 4)}개</span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -509,23 +503,23 @@ const Dashboard = () => {
                                 <div className="relative z-10 flex flex-col h-full gap-4">
                                     <div className="flex justify-between items-start">
                                         <div className="px-2 py-1 rounded bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest">
-                                            {p.status}
+                                            {statusLabel(p.status)}
                                         </div>
                                         <ArrowUpRight className="text-slate-600 group-hover:text-blue-400 w-5 h-5 transition-colors" />
                                     </div>
 
                                     <div className="mt-2">
                                         <h4 className="text-lg font-black text-white group-hover:text-blue-400 transition-colors line-clamp-1">{p.title}</h4>
-                                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tight mt-1">ID: {p.id}</p>
+                                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tight mt-1">번호: {p.id}</p>
                                     </div>
 
                                     <div className="mt-4 pt-4 border-t border-white/5 grid grid-cols-2 gap-4">
                                         <div>
-                                            <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest mb-1">지적 리스크</p>
+                                            <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest mb-1">검토 항목</p>
                                             <p className="text-lg font-black text-rose-500">{p.findings_count || 0}</p>
                                         </div>
                                         <div>
-                                            <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest mb-1">검증 도달률</p>
+                                            <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest mb-1">진행률</p>
                                             <p className="text-lg font-black text-blue-400">{p.progress_pct}%</p>
                                         </div>
                                     </div>
@@ -546,8 +540,8 @@ const Dashboard = () => {
                         <div className="bg-slate-900/60 backdrop-blur-2xl border border-white/5 p-6 rounded-[32px] space-y-6 relative overflow-hidden shadow-2xl">
                             <div className="flex justify-between items-center">
                                 <div className="space-y-1">
-                                    <h3 className="text-xl font-black text-white tracking-tight uppercase">Audit Finding Heatmap</h3>
-                                    <p className="text-xs text-slate-500 font-bold tracking-widest uppercase opacity-60">탐지된 지식의 밀도 및 리스크 이슈 분포</p>
+                                    <h3 className="text-xl font-black text-white tracking-tight uppercase">프로젝트별 검토 항목</h3>
+                                    <p className="text-xs text-slate-500 font-bold tracking-widest uppercase opacity-60">프로젝트마다 확인할 항목이 얼마나 있는지 살펴보세요.</p>
                                 </div>
                             </div>
 
@@ -593,7 +587,8 @@ const Dashboard = () => {
                                                             {item.signals}
                                                         </div>
                                                         <div className="text-white/80 text-xs tracking-wide [text-shadow:none]">
-                                                            SIGNALS
+                                                            
+                                                            건
                                                         </div>
                                                     </div>
                                                     <div className="bg-white/20 backdrop-blur-md rounded-lg p-2 opacity-0 group-hover:opacity-100 transition-all">
@@ -615,13 +610,13 @@ const Dashboard = () => {
                             <div className="flex justify-between items-center relative z-10">
                                 <div className="space-y-1">
                                     <h3 className="text-xl font-black text-white tracking-tight uppercase italic flex items-center gap-3">
-                                        <Link size={20} className="text-blue-500" /> 감사 증거 상관 매핑 (Relation Graph)
+                                        <Link size={20} className="text-blue-500" />  자료 사이의 연결
                                     </h3>
-                                    <p className="text-xs text-slate-500 font-bold tracking-widest uppercase opacity-60">수집된 증거들 사이의 다차원 연결 및 정합성 구조</p>
+                                    <p className="text-xs text-slate-500 font-bold tracking-widest uppercase opacity-60">같은 거래처나 내용을 포함한 자료를 함께 보여줍니다.</p>
                                 </div>
                                 <div className="px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-2xl flex items-center gap-2">
                                     <Zap size={14} className="text-blue-400 animate-pulse" />
-                                    <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest">인공지능 추론 엔진 활성화</span>
+                                    <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest">연결된 자료 확인</span>
                                 </div>
                             </div>
 
@@ -637,8 +632,8 @@ const Dashboard = () => {
                                             try { reasons = JSON.parse(rel.reason_codes); } catch { reasons = [rel.reason_codes]; }
 
                                             // Parse extracted fields to get names
-                                            let fromName = "Unknown Source";
-                                            let toName = "Unknown Target";
+                                            let fromName = "출처 미확인";
+                                            let toName = "연결 대상 미확인";
                                             try {
                                                 const f = JSON.parse(fromObj?.extracted_fields || "{}");
                                                 fromName = f.description || f.merchant || f.subject || f.file_name || fromObj?.object_type || "Source";
@@ -663,7 +658,7 @@ const Dashboard = () => {
                                                                 fromObj?.object_type === 'CSV' ? <CreditCard size={18} /> : <Box size={18} />}
                                                         </div>
                                                         <div className="truncate">
-                                                            <p className="text-[10px] text-slate-500 font-bold uppercase">{fromObj?.object_type}</p>
+                                                            <p className="text-[10px] text-slate-500 font-bold uppercase">{categoryLabel(fromObj?.object_type)}</p>
                                                             <p className="text-xs text-white font-medium truncate w-32" title={fromName}>{fromName}</p>
                                                         </div>
                                                     </div>
@@ -686,14 +681,15 @@ const Dashboard = () => {
                                                             {reasons.length > 2 && <span className="text-[9px] text-slate-500">+{reasons.length - 2}</span>}
                                                         </div>
                                                         <p className="mt-1 text-[8px] text-rose-400 font-mono tracking-widest opacity-0 group-hover/rel:opacity-100 transition-opacity">
-                                                            CONFIDENCE: {rel.confidence.toUpperCase()}
+                                                            
+                                                            관련 정도: {rel.confidence.toUpperCase()}
                                                         </p>
                                                     </div>
 
                                                     {/* Target Node */}
                                                     <div className="flex items-center gap-3 w-1/3 justify-end text-right">
                                                         <div className="truncate">
-                                                            <p className="text-[10px] text-slate-500 font-bold uppercase">{toObj?.object_type}</p>
+                                                            <p className="text-[10px] text-slate-500 font-bold uppercase">{categoryLabel(toObj?.object_type)}</p>
                                                             <p className="text-xs text-white font-medium truncate w-32" title={toName}>{toName}</p>
                                                         </div>
                                                         <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-emerald-400">
@@ -709,8 +705,8 @@ const Dashboard = () => {
                                     <div className="flex flex-col items-center justify-center h-full text-center space-y-4 opacity-50">
                                         <BrainCircuit size={48} className="text-slate-600" />
                                         <div>
-                                            <p className="text-slate-400 font-medium">No active relations found.</p>
-                                            <p className="text-xs text-slate-600 mt-1">Upload data to allow AI to find connections.</p>
+                                            <p className="text-slate-400 font-medium">아직 연결된 자료가 없습니다.</p>
+                                            <p className="text-xs text-slate-600 mt-1">자료를 올리면 서로 관련된 내용을 찾아볼 수 있습니다.</p>
                                         </div>
                                     </div>
                                 )}
@@ -725,7 +721,7 @@ const Dashboard = () => {
                     <div className="col-span-12 lg:col-span-4 bg-slate-900 border-white/10 rounded-[40px] flex flex-col shadow-2xl relative overflow-hidden sticky top-8 h-[calc(100vh-120px)]">
                         <div className="p-6 border-b border-white/5 flex justify-between items-center bg-black/20 shrink-0">
                             <h3 className="text-sm font-black text-white uppercase tracking-[0.2em] flex items-center gap-2">
-                                <Terminal size={16} className="text-rose-500" /> 재무 리스크 임팩트 분석 (Risk Impact)
+                                <Terminal size={16} className="text-rose-500" />  확인이 필요한 금액
                             </h3>
                             <div className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
                         </div>
@@ -735,26 +731,28 @@ const Dashboard = () => {
                                     <div className="bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-white/10 rounded-3xl p-8 space-y-4 relative group overflow-hidden cursor-help shadow-2xl">
                                         <div className="flex justify-between items-center z-10 relative">
                                             <p className="text-xs font-black text-rose-400 uppercase tracking-widest flex items-center gap-2">
-                                                <Activity size={14} className="text-rose-500" /> 추정 리스크 노출액 (Exposure)
+                                                <Activity size={14} className="text-rose-500" />  예상 영향 금액
                                             </p>
                                             <div className="px-2 py-1 rounded bg-rose-500/20 border border-rose-500/30 text-[9px] font-black text-rose-300 uppercase tracking-widest animate-pulse">
-                                                Active Risk
+                                                
+                                                검토 중
                                             </div>
                                         </div>
 
                                         <div className="flex flex-col gap-1 relative z-10" onClick={() => setShowExposureDetails(!showExposureDetails)}>
                                             <div className="flex items-center gap-2">
-                                                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest opacity-60">Systemic Risk Exposure</p>
-                                                <span className="text-[9px] px-1.5 py-0.5 bg-white/5 rounded text-slate-500 border border-white/5 font-black uppercase tracking-widest hover:text-rose-400 hover:border-rose-400/30 transition-all">Click for Details</span>
+                                                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest opacity-60">위험이 현실화됐을 때의 예상 금액</p>
+                                                <span className="text-[9px] px-1.5 py-0.5 bg-white/5 rounded text-slate-500 border border-white/5 font-black uppercase tracking-widest hover:text-rose-400 hover:border-rose-400/30 transition-all">누르면 내역을 볼 수 있습니다.</span>
                                             </div>
                                             <p className="text-4xl font-black text-white italic tracking-tighter group-hover:scale-105 transition-transform origin-left">
-                                                ₩{(exposureValue / 100000000).toFixed(1)}억 <span className="text-sm text-slate-400 font-bold not-italic tracking-normal ml-1">잠재적 노출</span>
+                                                ₩{(exposureValue / 100000000).toFixed(1)}억 <span className="text-sm text-slate-400 font-bold not-italic tracking-normal ml-1">예상 영향</span>
                                             </p>
                                             <div className="flex items-center gap-2 mt-1">
                                                 <div className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] font-black text-emerald-400 uppercase">
-                                                    Direct: ₩{(summary.actual_detected_value ? summary.actual_detected_value / 1000000 : 0).toFixed(1)}M
+                                                    
+                                                    검토 대상: ₩{(summary.actual_detected_value ? summary.actual_detected_value / 1000000 : 0).toFixed(1)}백만원
                                                 </div>
-                                                <span className="text-[8px] text-slate-500 font-bold">실제 위반 확인액 합계</span>
+                                                <span className="text-[8px] text-slate-500 font-bold">검토 대상 거래 금액 합계</span>
                                             </div>
                                         </div>
 
@@ -776,7 +774,7 @@ const Dashboard = () => {
                                                 >
                                                     <div className="flex justify-between items-center mb-6">
                                                         <p className="text-xs font-black text-white uppercase tracking-widest flex items-center gap-2">
-                                                            <Activity size={12} className="text-rose-500" /> Exposure Breakdown
+                                                            <Activity size={12} className="text-rose-500" />  금액별 상세 내역
                                                         </p>
                                                         <button
                                                             onClick={(e) => { e.stopPropagation(); setShowExposureDetails(false); }}
@@ -795,7 +793,7 @@ const Dashboard = () => {
                                                                             {detail.origin}
                                                                         </span>
                                                                         <span className="text-[10px] font-mono font-black text-white">
-                                                                            ₩{(detail.amount / 1000000).toFixed(1)}M
+                                                                            ₩{(detail.amount / 1000000).toFixed(1)}백만원
                                                                         </span>
                                                                     </div>
                                                                     <p className="text-[10px] font-black text-white truncate">{detail.subject}</p>
@@ -804,16 +802,16 @@ const Dashboard = () => {
                                                                     {detail.breakdown && (
                                                                         <div className="mt-2 grid grid-cols-3 gap-1 pt-2 border-t border-white/5">
                                                                             <div className="text-center">
-                                                                                <p className="text-[7px] text-slate-600 font-black uppercase">Leakage</p>
-                                                                                <p className="text-[9px] font-mono text-rose-400">₩{(detail.breakdown.leakage / 1000000).toFixed(1)}M</p>
+                                                                                <p className="text-[7px] text-slate-600 font-black uppercase">자금 유출 가능 금액</p>
+                                                                                <p className="text-[9px] font-mono text-rose-400">₩{(detail.breakdown.leakage / 1000000).toFixed(1)}백만원</p>
                                                                             </div>
                                                                             <div className="text-center">
-                                                                                <p className="text-[7px] text-slate-600 font-black uppercase">Penalty</p>
-                                                                                <p className="text-[9px] font-mono text-amber-400">₩{(detail.breakdown.penalty / 1000000).toFixed(1)}M</p>
+                                                                                <p className="text-[7px] text-slate-600 font-black uppercase">추징금·과태료 예상액</p>
+                                                                                <p className="text-[9px] font-mono text-amber-400">₩{(detail.breakdown.penalty / 1000000).toFixed(1)}백만원</p>
                                                                             </div>
                                                                             <div className="text-center">
-                                                                                <p className="text-[7px] text-slate-600 font-black uppercase">Waste</p>
-                                                                                <p className="text-[9px] font-mono text-blue-400">₩{(detail.breakdown.waste / 1000000).toFixed(1)}M</p>
+                                                                                <p className="text-[7px] text-slate-600 font-black uppercase">운영 손실 예상액</p>
+                                                                                <p className="text-[9px] font-mono text-blue-400">₩{(detail.breakdown.waste / 1000000).toFixed(1)}백만원</p>
                                                                             </div>
                                                                         </div>
                                                                     )}
@@ -821,14 +819,15 @@ const Dashboard = () => {
                                                             ))
                                                         ) : (
                                                             <div className="py-20 text-center opacity-40">
-                                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">No detailed items found</p>
+                                                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">표시할 상세 내역이 없습니다.</p>
                                                             </div>
                                                         )}
                                                     </div>
 
                                                     <div className="mt-4 pt-4 border-t border-white/10">
                                                         <p className="text-[8px] text-slate-600 font-bold uppercase tracking-widest leading-relaxed">
-                                                            * Systemic Exposure reflects projected impact based on materiality and failure probability. Direct loss is verified finding total.
+                                                            
+                                                            예상 영향 금액
                                                         </p>
                                                     </div>
                                                 </motion.div>
@@ -838,10 +837,10 @@ const Dashboard = () => {
                                         {/* Hover Overlay Breakdown (Legacy Hover) */}
                                         <div className="absolute inset-0 bg-slate-900/98 backdrop-blur-xl z-20 opacity-0 group-hover:opacity-100 transition-all duration-500 flex flex-col p-6 custom-scrollbar overflow-y-auto translate-y-4 group-hover:translate-y-0">
                                             <div className="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
-                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Risk Category Breakdown</p>
+                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">위험 유형별 비중</p>
                                                 <div className="flex items-center gap-1">
                                                     <div className="w-2 h-2 rounded-full bg-rose-500" />
-                                                    <span className="text-[8px] text-slate-500 font-bold">Projected Risk Impact</span>
+                                                    <span className="text-[8px] text-slate-500 font-bold">예상 영향</span>
                                                 </div>
                                             </div>
 
@@ -849,7 +848,7 @@ const Dashboard = () => {
                                             <div className="space-y-3 mb-6">
                                                 <div className="space-y-1">
                                                     <div className="flex justify-between items-center text-[10px] font-bold text-rose-400 uppercase">
-                                                        <span>Governance / ESG</span>
+                                                        <span>경영 관리·ESG</span>
                                                         <span>{summary.exposure_breakdown?.governance_pct || 0}%</span>
                                                     </div>
                                                     <div className="h-1 bg-white/5 rounded-full overflow-hidden">
@@ -858,7 +857,7 @@ const Dashboard = () => {
                                                 </div>
                                                 <div className="space-y-1">
                                                     <div className="flex justify-between items-center text-[10px] font-bold text-amber-400 uppercase">
-                                                        <span>Process / Operational</span>
+                                                        <span>업무 절차·운영</span>
                                                         <span>{summary.exposure_breakdown?.process_pct || 0}%</span>
                                                     </div>
                                                     <div className="h-1 bg-white/5 rounded-full overflow-hidden">
@@ -867,7 +866,7 @@ const Dashboard = () => {
                                                 </div>
                                                 <div className="space-y-1">
                                                     <div className="flex justify-between items-center text-[10px] font-bold text-blue-400 uppercase">
-                                                        <span>Behavioral / Culture</span>
+                                                        <span>업무 관행·조직 문화</span>
                                                         <span>{summary.exposure_breakdown?.behavioral_pct || 0}%</span>
                                                     </div>
                                                     <div className="h-1 bg-white/5 rounded-full overflow-hidden">
@@ -878,17 +877,17 @@ const Dashboard = () => {
 
                                             {/* Key Drivers (Dynamic From Backend) */}
                                             <div className="mt-2">
-                                                <p className="text-[9px] font-black text-slate-500 uppercase mb-3 tracking-widest border-l-2 border-rose-500 pl-2">Key Drivers</p>
+                                                <p className="text-[9px] font-black text-slate-500 uppercase mb-3 tracking-widest border-l-2 border-rose-500 pl-2">주요 원인</p>
                                                 <div className="space-y-3">
                                                     {summary.key_drivers?.map((driver: any, idx: number) => (
                                                         <div key={idx} className="flex justify-between items-start group/item">
                                                             <div className="flex flex-col">
-                                                                <span className="text-[10px] text-white font-bold leading-tight truncate w-32">{driver.label}</span>
-                                                                <span className="text-[8px] text-slate-500 font-medium">Top contributing category</span>
+                                                                <span className="text-[10px] text-white font-bold leading-tight truncate w-32">{categoryLabel(driver.label)}</span>
+                                                                <span className="text-[8px] text-slate-500 font-medium">비중이 가장 큰 유형</span>
                                                             </div>
                                                             <div className="flex flex-col items-end">
                                                                 <span className="text-[10px] font-black text-rose-500">₩{(driver.exposure / 100000000).toFixed(1)}억</span>
-                                                                <span className="text-[8px] text-slate-600 font-mono italic">{driver.val} contribution</span>
+                                                                <span className="text-[8px] text-slate-600 font-mono italic">{driver.val}  비중</span>
                                                             </div>
                                                         </div>
                                                     ))}
@@ -896,8 +895,8 @@ const Dashboard = () => {
                                             </div>
 
                                             <div className="mt-auto pt-4 border-t border-white/10 flex justify-between items-center">
-                                                <span className="text-[10px] font-black text-slate-400 uppercase">Total Assessment</span>
-                                                <span className="text-xs font-black text-white italic tracking-tighter">₩{(exposureValue / 100000000).toFixed(1)}억 KRW</span>
+                                                <span className="text-[10px] font-black text-slate-400 uppercase">예상 영향 합계</span>
+                                                <span className="text-xs font-black text-white italic tracking-tighter">₩{(exposureValue / 100000000).toFixed(1)}억 원</span>
                                             </div>
                                         </div>
                                     </div>
@@ -908,7 +907,7 @@ const Dashboard = () => {
                             {/* Flux Analysis Section */}
                             <div className="space-y-4">
                                 <p className="text-[10px] font-black text-blue-400 uppercase tracking-[0.2em] flex items-center gap-2 border-b border-white/5 pb-2">
-                                    <BrainCircuit size={14} /> Temporal Flux Radar (시계열 구조 변화)
+                                    <BrainCircuit size={14} />  거래 구성의 변화
                                 </p>
                                 {summary?.flux_signals && summary.flux_signals.length > 0 ? (
                                     <div className="space-y-4">
@@ -923,21 +922,22 @@ const Dashboard = () => {
                                                 >
                                                     <div className="flex justify-between items-start mb-2">
                                                         <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest bg-blue-500/10 px-2 py-0.5 rounded">
-                                                            {sig.account || "Structural Break"}
+                                                            {sig.account || "거래 구성의 큰 변화"}
                                                         </span>
                                                         <span className="text-[10px] font-black text-rose-500 uppercase">
-                                                            Risk {(sig.score * 100).toFixed(0)}%
+                                                            
+                                                            위험 수준 {(sig.score * 100).toFixed(0)}%
                                                         </span>
                                                     </div>
                                                     <p className="text-xs font-semibold text-slate-300 leading-relaxed mb-3">
-                                                        {sig.description}
+                                                        {plainAuditText(sig.description)}
                                                     </p>
                                                     <div className="flex justify-between items-center pt-2 border-t border-white/5">
-                                                        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight italic">Estimated Impact</span>
+                                                        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight italic">예상 영향 금액</span>
                                                         <span className="text-sm font-black text-white italic tracking-tighter">
                                                             {sig.amount > 0
                                                                 ? `₩${(sig.amount / 100000000).toFixed(1)}억`
-                                                                : (sig.score > 0.8 ? "분석 필요 (High)" : "산정 중...")}
+                                                                : (sig.score > 0.8 ? "우선 확인 필요" : "계산하고 있습니다.")}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -946,12 +946,12 @@ const Dashboard = () => {
                                 ) : (
                                     <div className="py-12 flex flex-col items-center justify-center opacity-30">
                                         <Zap size={32} className="text-slate-500 mb-2" />
-                                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">No Flux Detected</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">눈에 띄는 거래 변화가 없습니다.</p>
                                     </div>
                                 )}
                             </div>
 
-                            <p className="text-[10px] font-black text-slate-600 uppercase tracking-[0.2em] mt-8 mb-4 border-b border-white/5 pb-2">시스템 활동 로그 (Operational Logs)</p>
+                            <p className="text-[10px] font-black text-slate-600 uppercase tracking-[0.2em] mt-8 mb-4 border-b border-white/5 pb-2">최근 작업 내역</p>
                             {events.map((evt) => (
                                 <div key={evt.id} className="space-y-2 group">
                                     <div className="flex justify-between items-center">
@@ -960,7 +960,7 @@ const Dashboard = () => {
                                     </div>
                                     <p className="text-xs font-medium text-slate-400 leading-relaxed border-l-2 border-white/5 pl-4 group-hover:border-emerald-500/50 transition-all font-mono">
                                         <span className="text-emerald-500 mr-2">🤖</span>
-                                        {evt.description}
+                                        {plainAuditText(evt.description)}
                                     </p>
                                 </div>
                             ))}
@@ -975,8 +975,8 @@ const Dashboard = () => {
                 <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-[40px] p-8 space-y-8">
                     <div className="flex justify-between items-center">
                         <div className="space-y-1">
-                            <h3 className="text-xl font-black text-white tracking-tight uppercase italic">활성 감사 프로젝트 운영 현황</h3>
-                            <p className="text-xs text-slate-500 font-bold tracking-widest uppercase opacity-60">프로젝트별 실시간 진행 및 수집 현황</p>
+                            <h3 className="text-xl font-black text-white tracking-tight uppercase italic">진행 중인 프로젝트</h3>
+                            <p className="text-xs text-slate-500 font-bold tracking-widest uppercase opacity-60">프로젝트별 진행 상황과 자료 등록 현황입니다.</p>
                         </div>
                     </div>
 
@@ -986,7 +986,7 @@ const Dashboard = () => {
                                 <tr className="border-b border-white/5">
                                     <th className="pb-4 text-[10px] font-black text-slate-500 uppercase tracking-widest pl-4">감사 대상 법인/부서</th>
                                     <th className="pb-4 text-[10px] font-black text-slate-500 uppercase tracking-widest px-4">현재 단계</th>
-                                    <th className="pb-4 text-[10px] font-black text-slate-500 uppercase tracking-widest px-4">증거 수집 지표</th>
+                                    <th className="pb-4 text-[10px] font-black text-slate-500 uppercase tracking-widest px-4">프로젝트 진행률</th>
                                     <th className="pb-4 text-[10px] font-black text-slate-500 uppercase tracking-widest pr-4">감사 책임자</th>
                                 </tr>
                             </thead>
@@ -1003,13 +1003,13 @@ const Dashboard = () => {
                                                 proj.status === 'Reporting' ? 'text-purple-400 bg-purple-400/10' :
                                                     proj.status === 'Planning' ? 'text-amber-500 bg-amber-500/10' : 'text-slate-400'
                                                 }`}>
-                                                {proj.status}
+                                                {statusLabel(proj.status)}
                                             </span>
                                         </td>
                                         <td className="py-6 px-4 min-w-[200px]">
                                             <div className="space-y-2">
                                                 <div className="flex justify-between text-[9px] font-black text-slate-500">
-                                                    <span>INGESTION INDEX</span>
+                                                    <span>진행률</span>
                                                     <span className="text-white">{proj.progress_pct}%</span>
                                                 </div>
                                                 <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
@@ -1023,9 +1023,9 @@ const Dashboard = () => {
                                         <td className="py-6 pr-4">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-8 h-8 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center text-[10px] font-black text-white uppercase">
-                                                    {proj.lead_auditor.split(' ').map(n => n[0]).join('')}
+                                                    {!proj.lead_auditor || proj.lead_auditor === 'AI Assistant' ? '—' : proj.lead_auditor.split(' ').map(n => n[0]).join('')}
                                                 </div>
-                                                <span className="text-xs font-bold text-slate-400">{proj.lead_auditor}</span>
+                                                <span className="text-xs font-bold text-slate-400">{!proj.lead_auditor || proj.lead_auditor === "AI Assistant" ? "담당자 미지정" : proj.lead_auditor}</span>
                                             </div>
                                         </td>
                                     </tr>
@@ -1035,31 +1035,7 @@ const Dashboard = () => {
                     </div>
                 </div>
 
-                <div className="flex justify-center pb-8">
-                    <div className="flex items-center gap-6 px-6 py-3 bg-gradient-to-r from-blue-500/10 to-emerald-500/10 border border-white/10 rounded-2xl backdrop-blur-xl">
-                        <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">분석 모듈:</span>
-                            <span className="text-xs font-black text-blue-400">AuditFlow Intelligence Core</span>
-                        </div>
-                        <div className="w-px h-4 bg-white/10" />
-                        <div
-                            className="flex items-center gap-2 cursor-help"
-                            title="AI 자동화로 절감된 예상 수임료 및 투입 시간의 가치 산정액입니다."
-                        >
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">운영 효율성 (ROI)</span>
-                            <span className="text-xs font-black text-blue-400">{optStats?.cost_savings_usd || '$0.00'}+</span>
-                        </div>
-                        <div className="w-px h-4 bg-white/10" />
-                        <div
-                            className="flex items-center gap-2 cursor-help"
-                            title="시스템이 실시간으로 감사 증거를 분석하고 대조하는 초당 데이터 처리 속도입니다."
-                        >
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">검증 처리 심도 (Throughput)</span>
-                            <span className="text-xs font-black text-white">{optStats?.batch_size || 5000} Rows/sec</span>
-                        </div>
-                    </div>
-                </div>
+                
 
                 {/* Global Background Glow */}
                 <div className="fixed top-0 left-0 w-full h-full pointer-events-none -z-10 bg-[#020617]">

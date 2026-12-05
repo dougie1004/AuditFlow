@@ -21,7 +21,7 @@ pub fn promote_risk_to_review(app_handle: AppHandle, session_id: String, signal_
 
     // 2. Determine Linked Object ID
     // If related_tx_ids is JSON array, pick first. Else use full string. Fallback to signal_id.
-    let related_tx_str = related_tx_ids.unwrap_or_default();
+    let related_tx_str = related_tx_ids.unwrap_or_default(); // ALLOW_MOCK: optional relation metadata; existing signal_id is used below.
     let object_id = if related_tx_str.starts_with('[') {
          // Simple heuristic parse: find first quoted string inside
          related_tx_str.split('"').nth(1).unwrap_or(&signal_id).to_string()
@@ -67,6 +67,11 @@ pub fn create_clarification_request(
     let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
     let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
 
+    if question.trim().is_empty() || auditee_dept.trim().is_empty() {
+        return Err("소명 질문과 담당 부서를 입력해 주세요.".into());
+    }
+    let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM audit_issues WHERE id=?1)", [issue_id], |r| r.get(0)).map_err(|e| e.to_string())?;
+    if !exists { return Err("소명 대상 발견 사항을 찾을 수 없습니다.".into()); }
     let id = uuid::Uuid::new_v4().to_string();
     conn.execute(
         "INSERT INTO clarification_request (id, issue_id, auditor_id, auditee_dept, question) VALUES (?1, ?2, 'AUDITOR_01', ?3, ?4)",
@@ -109,10 +114,13 @@ pub fn submit_clarification_answer(app_handle: AppHandle, request_id: String, an
     let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
     let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
 
-    conn.execute(
+    if answer.trim().is_empty() { return Err("소명 답변을 입력해 주세요.".into()); }
+    let changed = conn.execute(
         "UPDATE clarification_request SET answer = ?1, status = 'ANSWERED', answered_at = CURRENT_TIMESTAMP WHERE id = ?2",
         params![answer, request_id]
     ).map_err(|e| e.to_string())?;
+
+    if changed != 1 { return Err("소명 요청을 찾을 수 없습니다.".into()); }
 
     Ok(())
 }

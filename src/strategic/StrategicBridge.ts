@@ -44,23 +44,23 @@ export const StrategicBridge = {
             {
                 year: startYear,
                 resilience_score: 85.5,
-                risk_factors: ["Revenue Concentration (80% from Top 3)", "AWS Cost Spikes", "Pending GDPR Audit"],
+                risk_factors: ["상위 거래처 3곳에 매출의 80% 집중", "AWS 이용 비용 급증", "유럽 개인정보 보호 규정 점검 대기"],
                 metrics: { revenue_concentration: 0.82, opex_efficiency: 0.65, compliance_exposure: 0.45 },
-                cfo_commentary: "2026년은 현금 흐름 보존(Cash Preservation)이 최우선 과제입니다. 불필요한 자산 취득을 중단하고 구매 프로세스의 전수 조사를 통해 리크(Leak)를 차단해야 합니다."
+                cfo_commentary: "이 예시에서는 자금 여유를 확보하는 일을 우선합니다. 자산 구매의 필요성과 구매·지급 내역을 확인하는 상황을 가정했습니다."
             },
             {
                 year: startYear + 1,
                 resilience_score: 72.0,
-                risk_factors: ["Legacy System Fragility", "Talent Attrition", "Debt Covenant Pressure"],
+                risk_factors: ["노후 시스템의 장애 위험", "주요 인력 이탈", "대출 약정 조건을 지키기 어려운 상황"],
                 metrics: { revenue_concentration: 0.75, opex_efficiency: 0.58, compliance_exposure: 0.60 },
-                cfo_commentary: "인프라 부채와 미해결된 규정 위반 사항들이 누적되어 리스크가 증가하는 시기입니다. AI 기반 자동 감사 기능을 전사적으로 확대하여 관리 비용을 절감해야 합니다."
+                cfo_commentary: "이 예시에서는 노후 시스템과 해결하지 못한 규정 위반이 위험을 높이는 상황을 가정했습니다. 시스템 보완과 미완료 조치의 우선순위를 확인합니다."
             },
             {
                 year: startYear + 2,
                 resilience_score: 91.2,
-                risk_factors: ["Market Recovery", "Compliance Maturity", "Cost Optimization Success"],
+                risk_factors: ["시장 상황 회복", "규정 준수 체계 개선", "비용 절감"],
                 metrics: { revenue_concentration: 0.60, opex_efficiency: 0.88, compliance_exposure: 0.15 },
-                cfo_commentary: "강도 높은 리스크 경감 조치와 내부 통제 강화로 시스템적 안정성을 확보했습니다. 이제 '생존'을 넘어 '성장'을 위한 공격적인 투자가 가능한 체력(Fitness)을 갖추게 됩니다."
+                cfo_commentary: "이 예시에서는 위험을 줄이고 내부통제를 보완해 대응 여력이 나아진 상황을 가정했습니다. 실제 투자 가능 여부를 판단한 결과는 아닙니다."
             }
         ];
 

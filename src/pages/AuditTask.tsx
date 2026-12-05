@@ -1,3 +1,4 @@
+import { categoryLabel, statusLabel } from '../lib/audit-language';
 import React, { useState, useEffect } from 'react';
 import { safeInvoke } from "../lib/tauri-bridge";
 import { useNavigate } from 'react-router-dom';
@@ -38,8 +39,8 @@ export default function AuditTask() {
 
     const [formData, setFormData] = useState({
         audit_type: '정기진단',
-        target_year: '2026',
-        target_month: '01',
+        target_year: String(new Date().getFullYear()),
+        target_month: String(new Date().getMonth() + 1).padStart(2, '0'),
         department: '',
         target_period: '',
         execution_period: '',
@@ -47,6 +48,13 @@ export default function AuditTask() {
         valuation_tier: 'startup',
         entity_id: ''
     });
+    const updatePeriod = (field: 'target_period' | 'execution_period', index: 0 | 1, value: string) => {
+        setFormData(previous => {
+            const dates = previous[field].split(' ~ ');
+            dates[index] = value;
+            return { ...previous, [field]: `${dates[0] || ''} ~ ${dates[1] || ''}` };
+        });
+    };
     const [idSuffix, setIdSuffix] = useState("");
 
     const fetchProjects = async () => {
@@ -110,7 +118,7 @@ export default function AuditTask() {
             risk_score: 0,
             start_date: targetStart || executionStart || today,
             end_date: targetEnd || executionEnd || today,
-            lead_auditor: 'AI Assistant',
+            lead_auditor: '',
             planning_start: executionStart || today,
             planning_end: executionStart || today,
             fieldwork_start: executionStart || today,
@@ -125,7 +133,9 @@ export default function AuditTask() {
         };
 
         try {
-            await safeInvoke('create_audit_project', { project });
+            const projectId = await safeInvoke<string>('create_audit_project', { project });
+            setActiveProject(projectId);
+            navigate(`/data-upload/${encodeURIComponent(projectId)}`);
             setIsCreating(false);
             setIdSuffix("");
             fetchProjects();
@@ -133,9 +143,9 @@ export default function AuditTask() {
             console.error(err);
             const errStr = err.toString();
             if (errStr.includes("UNIQUE constraint failed")) {
-                setErrorMsg("이미 동일한 프로젝트가 존재합니다. 'ADD UNIQUE SUFFIX'를 눌러 식별자를 추가하거나 정보를 변경하세요.");
+                setErrorMsg("같은 프로젝트 번호가 있습니다. '구분 번호 추가'를 누르거나 부서·기간을 바꿔 주세요.");
             } else {
-                setErrorMsg("저장 실패: " + err);
+                setErrorMsg("저장하지 못했습니다: " + err);
             }
         }
     };
@@ -148,19 +158,19 @@ export default function AuditTask() {
             fetchProjects();
             if (activeProject === id) setActiveProject(null);
         } catch (err) {
-            alert("삭제 실패: " + err);
+            alert("삭제하지 못했습니다: " + err);
         }
     };
 
     const handleResetDB = async () => {
-        if (!confirm("주의: 모든 프로젝트, 시나리오, 이슈 데이터를 삭제하고 초기화하시겠습니까?")) return;
+        if (!confirm("모든 프로젝트와 점검 기준, 검토 기록을 삭제할까요? 이 작업은 되돌릴 수 없습니다.")) return;
         try {
             await safeInvoke('reset_database');
             fetchProjects();
             setActiveProject(null);
-            alert("시스템이 초기화되었습니다.");
+            alert("저장 자료를 삭제했습니다.");
         } catch (err) {
-            alert("초기화 실패: " + err);
+            alert("삭제하지 못했습니다: " + err);
         }
     };
 
@@ -170,10 +180,11 @@ export default function AuditTask() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div className="space-y-2">
                     <div className="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full text-blue-400 text-[10px] font-black uppercase tracking-widest">
-                        AuditFlow Strategic Control
+                        
+                        프로젝트
                     </div>
-                    <h1 className="text-4xl font-black text-white tracking-tight">감사 프로젝트 관리 <span className="text-slate-400 font-medium">(Project Portfolio)</span></h1>
-                    <p className="text-slate-500 font-medium">수행 중이거나 완료된 모든 컴플라이언스 감사 프로젝트를 관리합니다.</p>
+                    <h1 className="text-4xl font-black text-white tracking-tight">프로젝트 관리</h1>
+                    <p className="text-slate-500 font-medium">진행 중인 프로젝트와 지난 감사 기록을 확인하세요.</p>
                 </div>
 
                 {!isCreating && (
@@ -182,7 +193,7 @@ export default function AuditTask() {
                             onClick={handleResetDB}
                             className="bg-white/5 text-rose-500 border border-rose-500/20 px-4 py-3 rounded-2xl font-bold text-sm flex items-center gap-2 hover:bg-rose-500/10 transition-all shadow-sm"
                         >
-                            <Trash2 size={18} /> DB 초기화
+                            <Trash2 size={18} />  전체 자료 삭제
                         </button>
                         <button
                             onClick={() => { setShowReport(true); fetchReport(reportYear, reportPeriod); }}
@@ -194,7 +205,7 @@ export default function AuditTask() {
                             onClick={() => setIsCreating(true)}
                             className="bg-slate-900 text-white px-8 py-3 rounded-2xl font-black text-sm flex items-center gap-2 hover:bg-black transition-all shadow-xl shadow-slate-200 active:scale-95"
                         >
-                            <Plus size={18} /> 새 실사 업무 등록
+                            <Plus size={18} />  프로젝트 만들기
                         </button>
                     </div>
                 )}
@@ -204,7 +215,7 @@ export default function AuditTask() {
                 <Card className="animate-in slide-in-from-bottom-4 duration-300">
                     <div className="p-8 border-b border-white/5 flex justify-between items-center bg-white/5">
                         <h2 className="text-xl font-black text-white flex items-center gap-2">
-                            <ClipboardList className="text-blue-500" /> 신규 실사/진단 프로젝트 설정
+                            <ClipboardList className="text-blue-500" />  새 프로젝트
                         </h2>
                         <button onClick={() => setIsCreating(false)} className="text-slate-400 hover:text-slate-200 flex items-center gap-1 text-sm font-bold">
                             <ArrowLeft size={16} /> 돌아가기
@@ -213,7 +224,7 @@ export default function AuditTask() {
                     <form onSubmit={handleCreate} className="p-10 space-y-8 bg-[#0B1221]">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">진단 유형 (Type)</label>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">감사 유형</label>
                                 <select
                                     value={formData.audit_type}
                                     onChange={e => setFormData({ ...formData, audit_type: e.target.value })}
@@ -226,7 +237,7 @@ export default function AuditTask() {
                                 </select>
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">감사대상 사업부/부문 (Business Unit Context)</label>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">감사할 부서 또는 조직</label>
                                 <select
                                     value={formData.entity_id}
                                     onChange={e => {
@@ -239,16 +250,16 @@ export default function AuditTask() {
                                     }}
                                     className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white outline-none focus:ring-2 focus:ring-blue-500/20 transition-all [&>option]:bg-[#0B1221] [&>option]:text-white"
                                 >
-                                    <option value="">-- 사업부 선택 (Universe Selection) --</option>
+                                    <option value="">부서 또는 조직 선택</option>
                                     {universe.map(u => (
-                                        <option key={u.id} value={u.id}>{u.unit_name} ({u.category})</option>
+                                        <option key={u.id} value={u.id}>{u.unit_name} ({categoryLabel(u.category)})</option>
                                     ))}
-                                    <option value="new">+ 신규 부서 직접 입력 (Manual Input)</option>
+                                    <option value="new">+ 부서 이름 직접 입력</option>
                                 </select>
                                 {formData.entity_id === 'new' && (
                                     <input
                                         type="text"
-                                        placeholder="신규 부서명을 입력하세요..."
+                                        placeholder="부서 또는 조직 이름을 입력해 주세요."
                                         value={formData.department}
                                         onChange={e => setFormData({ ...formData, department: e.target.value })}
                                         className="w-full mt-2 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white outline-none focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-slate-600 animate-in slide-in-from-top-2"
@@ -256,31 +267,36 @@ export default function AuditTask() {
                                 )}
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Target Period (Month)</label>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">감사 대상 월</label>
                                 <div className="relative">
                                     <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
                                     <input
                                         type="month"
+                                        aria-label="감사 대상 월"
+                                        onInput={e => {
+                                            const [year, month] = e.currentTarget.value.split('-');
+                                            if (year && month) setFormData(previous => ({ ...previous, target_year: year, target_month: month }));
+                                        }}
                                         value={`${formData.target_year}-${formData.target_month.padStart(2, '0')}`}
                                         onChange={e => {
                                             if (!e.target.value) return;
                                             const [y, m] = e.target.value.split('-');
-                                            setFormData({ ...formData, target_year: y, target_month: m });
+                                            setFormData(previous => ({ ...previous, target_year: y, target_month: m }));
                                         }}
                                         className="w-full bg-white/5 border border-white/10 rounded-xl px-12 py-3 font-bold text-white outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
                                     />
                                 </div>
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">기업 규모 (Valuation Tier)</label>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">기업 규모</label>
                                 <select
                                     value={formData.valuation_tier}
                                     onChange={e => setFormData({ ...formData, valuation_tier: e.target.value })}
                                     className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white outline-none focus:ring-2 focus:ring-blue-500/20 transition-all [&>option]:bg-[#0B1221] [&>option]:text-white"
                                 >
-                                    <option value="seed">Seed (초기 스타트업)</option>
-                                    <option value="startup">Startup (성장기 스타트업)</option>
-                                    <option value="enterprise">Enterprise (중견/대기업)</option>
+                                    <option value="seed">초기 창업 기업</option>
+                                    <option value="startup">성장 중인 기업</option>
+                                    <option value="enterprise">중견·대기업</option>
                                 </select>
                             </div>
                         </div>
@@ -289,7 +305,7 @@ export default function AuditTask() {
                             <div className="flex items-center gap-3">
                                 <Hash className="text-blue-600" />
                                 <div>
-                                    <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-1">컴플라이언스 진단 ID</p>
+                                    <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-1">프로젝트 번호</p>
                                     <p className="text-lg font-black text-white tracking-tight flex items-center gap-2">
                                         {generateId()}
                                         {!idSuffix && (
@@ -297,9 +313,10 @@ export default function AuditTask() {
                                                 type="button"
                                                 onClick={() => setIdSuffix(Math.random().toString(36).substring(2, 6).toUpperCase())}
                                                 className="bg-blue-500/20 text-blue-400 p-1 px-2 rounded-lg text-[9px] font-black hover:bg-blue-500/30 transition-colors"
-                                                title="중복 방지 식별자 추가"
+                                                title="중복되지 않는 번호 추가"
                                             >
-                                                + ADD UNIQUE SUFFIX
+                                                
+                                                + 구분 번호 추가
                                             </button>
                                         )}
                                         {idSuffix && (
@@ -307,7 +324,7 @@ export default function AuditTask() {
                                                 type="button"
                                                 onClick={() => setIdSuffix("")}
                                                 className="text-slate-400 hover:text-red-500 transition-colors"
-                                                title="식별자 제거"
+                                                title="구분 번호 지우기"
                                             >
                                                 <X size={14} />
                                             </button>
@@ -320,39 +337,27 @@ export default function AuditTask() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div className="space-y-3">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1 flex items-center gap-2"><Calendar size={14} className="text-slate-400" /> 감사 대상 기간 (Audit Evidence Coverage)</label>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1 flex items-center gap-2"><Calendar size={14} className="text-slate-400" />  자료를 확인할 기간</label>
                                 <div className="flex items-center gap-3">
-                                    <input type="date" className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white text-xs focus:ring-2 focus:ring-blue-500/20" value={formData.target_period.split(' ~ ')[0] || ''} onChange={e => {
-                                        const [, end] = (formData.target_period || ' ~ ').split(' ~ ');
-                                        setFormData({ ...formData, target_period: `${e.target.value} ~ ${end || ''}` });
-                                    }} />
+                                    <input type="date" aria-label="자료 확인 시작일" className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white text-xs focus:ring-2 focus:ring-blue-500/20" value={formData.target_period.split(' ~ ')[0] || ''} onInput={e => updatePeriod('target_period', 0, e.currentTarget.value)} onChange={e => updatePeriod('target_period', 0, e.target.value)} />
                                     <span className="font-bold text-slate-400">~</span>
-                                    <input type="date" className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white text-xs focus:ring-2 focus:ring-blue-500/20" value={formData.target_period.split(' ~ ')[1] || ''} onChange={e => {
-                                        const [start] = (formData.target_period || ' ~ ').split(' ~ ');
-                                        setFormData({ ...formData, target_period: `${start || ''} ~ ${e.target.value}` });
-                                    }} />
+                                    <input type="date" aria-label="자료 확인 종료일" className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white text-xs focus:ring-2 focus:ring-blue-500/20" value={formData.target_period.split(' ~ ')[1] || ''} onInput={e => updatePeriod('target_period', 1, e.currentTarget.value)} onChange={e => updatePeriod('target_period', 1, e.target.value)} />
                                 </div>
                             </div>
                             <div className="space-y-3">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1 flex items-center gap-2"><Clock size={14} className="text-slate-400" /> 실제 실무 수행 기간 (Fieldwork Timing)</label>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1 flex items-center gap-2"><Clock size={14} className="text-slate-400" />  감사 진행 기간</label>
                                 <div className="flex items-center gap-3">
-                                    <input type="date" className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white text-xs focus:ring-2 focus:ring-blue-500/20" value={formData.execution_period.split(' ~ ')[0] || ''} onChange={e => {
-                                        const [, end] = (formData.execution_period || ' ~ ').split(' ~ ');
-                                        setFormData({ ...formData, execution_period: `${e.target.value} ~ ${end || ''}` });
-                                    }} />
+                                    <input type="date" aria-label="감사 진행 시작일" className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white text-xs focus:ring-2 focus:ring-blue-500/20" value={formData.execution_period.split(' ~ ')[0] || ''} onInput={e => updatePeriod('execution_period', 0, e.currentTarget.value)} onChange={e => updatePeriod('execution_period', 0, e.target.value)} />
                                     <span className="font-bold text-slate-400">~</span>
-                                    <input type="date" className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white text-xs focus:ring-2 focus:ring-blue-500/20" value={formData.execution_period.split(' ~ ')[1] || ''} onChange={e => {
-                                        const [start] = (formData.execution_period || ' ~ ').split(' ~ ');
-                                        setFormData({ ...formData, execution_period: `${start || ''} ~ ${e.target.value}` });
-                                    }} />
+                                    <input type="date" aria-label="감사 진행 종료일" className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 font-bold text-white text-xs focus:ring-2 focus:ring-blue-500/20" value={formData.execution_period.split(' ~ ')[1] || ''} onInput={e => updatePeriod('execution_period', 1, e.currentTarget.value)} onChange={e => updatePeriod('execution_period', 1, e.target.value)} />
                                 </div>
                             </div>
                         </div>
 
                         <div className="space-y-3">
-                            <label className="text-sm font-bold text-slate-400 flex items-center gap-2"><Target size={16} className="text-slate-400" /> 감사 범위 (Audit Scope)</label>
+                            <label className="text-sm font-bold text-slate-400 flex items-center gap-2"><Target size={16} className="text-slate-400" />  감사 범위</label>
                             <textarea
-                                placeholder="조사 대상 부서, 핵심 계정, 데이터 범위 등..."
+                                placeholder="확인할 부서, 계정, 자료 범위를 적어 주세요."
                                 className="w-full bg-white/5 text-white border border-white/10 rounded-xl px-4 py-3 text-sm h-32 focus:ring-2 focus:ring-blue-500/20 outline-none font-medium relative z-10"
                                 value={formData.audit_scope}
                                 onChange={e => setFormData({ ...formData, audit_scope: e.target.value })}
@@ -366,7 +371,8 @@ export default function AuditTask() {
                                 </div>
                             )}
                             <button type="submit" className="bg-blue-600 text-white px-10 py-4 rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl active:scale-95">
-                                실사 프로젝트 초기화 및 저장
+                                
+                                프로젝트 만들고 자료 올리기
                             </button>
                         </div>
                     </form>
@@ -376,7 +382,7 @@ export default function AuditTask() {
                     {loading ? (
                         <div className="col-span-full py-20 flex flex-col items-center justify-center gap-4 text-slate-400">
                             <Loader2 className="animate-spin" size={40} />
-                            <p className="font-bold uppercase tracking-widest text-xs">Loading Audit Portfolio...</p>
+                            <p className="font-bold uppercase tracking-widest text-xs">프로젝트 목록을 불러오고 있습니다.</p>
                         </div>
                     ) : projects.length === 0 ? (
                         <div className="col-span-full py-32 border-2 border-dashed border-white/10 rounded-[40px] flex flex-col items-center justify-center gap-6 bg-white/5">
@@ -384,8 +390,8 @@ export default function AuditTask() {
                                 <ClipboardList size={48} />
                             </div>
                             <div className="text-center">
-                                <h3 className="text-xl font-black text-white">등록된 실사 업무가 없습니다.</h3>
-                                <p className="text-slate-500 font-medium mt-1">상단의 '새 실사 업무 등록' 버튼을 눌러 시작하세요.</p>
+                                <h3 className="text-xl font-black text-white">아직 만든 프로젝트가 없습니다.</h3>
+                                <p className="text-slate-500 font-medium mt-1">위의 '프로젝트 만들기'를 눌러 시작해 주세요.</p>
                             </div>
                         </div>
                     ) : (
@@ -405,42 +411,44 @@ export default function AuditTask() {
                                         </div>
                                         <div className="flex flex-col items-end gap-2">
                                             <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-indigo-500/10 text-indigo-400">
-                                                Enterprise Wide
+                                                전체 프로젝트
                                             </span>
                                         </div>
                                     </div>
 
                                     <div className="space-y-1">
-                                        <h3 className="text-lg font-black text-white line-clamp-1 leading-tight">전사 통합 감사 (All Projects)</h3>
+                                        <h3 className="text-lg font-black text-white line-clamp-1 leading-tight">전체 감사 현황</h3>
                                         <p className="text-sm font-bold text-slate-400 flex items-center gap-1 group-hover:text-indigo-400 transition-colors">
-                                            <Target size={14} /> Scope: Global
+                                            <Target size={14} /> 범위: 전체 프로젝트
                                         </p>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-4 py-6 border-y border-white/5">
                                         <div className="space-y-1">
-                                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Active Audits</p>
-                                            <p className="text-xs font-bold text-indigo-400 truncate">{projects.length} Projects</p>
+                                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">진행 중인 프로젝트</p>
+                                            <p className="text-xs font-bold text-indigo-400 truncate">{projects.length}  개</p>
                                         </div>
                                         <div className="space-y-1">
-                                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Findings</p>
-                                            <p className="text-xs font-bold text-white truncate">{projects.reduce((acc, p) => acc + (p.findings_count || 0), 0)} Issues</p>
+                                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">검토 항목</p>
+                                            <p className="text-xs font-bold text-white truncate">{projects.reduce((acc, p) => acc + (p.findings_count || 0), 0)}  건</p>
                                         </div>
                                     </div>
 
                                     <div className="space-y-2">
-                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Audit Scope</p>
+                                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">감사 범위</p>
                                         <p className="text-xs text-slate-500 font-medium line-clamp-2 leading-relaxed">
-                                            Aggregated view of all active audit projects, risks, and compliance status across the organization.
+                                            
+                                            진행 중인 모든 프로젝트의 점검 결과를 모아 볼 수 있습니다.
                                         </p>
                                     </div>
 
                                     <div className="flex items-center justify-between pt-4 group">
                                         <div className="flex -space-x-2">
-                                            <div className="w-8 h-8 rounded-full border-2 border-slate-900 bg-slate-800 flex items-center justify-center text-[10px] font-bold">ALL</div>
+                                            <div className="w-8 h-8 rounded-full border-2 border-slate-900 bg-slate-800 flex items-center justify-center text-[10px] font-bold">전체</div>
                                         </div>
                                         <div className="flex items-center gap-1 text-slate-300 group-hover:text-indigo-400 transition-all font-black text-[10px] uppercase tracking-widest">
-                                            Open Dashboard <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                                            
+                                            전체 현황 보기 <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
                                         </div>
                                     </div>
                                 </div>
@@ -476,7 +484,7 @@ export default function AuditTask() {
                                                     </button>
                                                 </div>
                                                 <p className="text-[10px] text-slate-400 font-bold mt-1 font-mono uppercase tracking-tighter">
-                                                    Created: {p.created_at ? new Date(p.created_at).toLocaleDateString() : 'N/A'}
+                                                    등록일: {p.created_at ? new Date(p.created_at).toLocaleDateString() : 'N/A'}
                                                 </p>
                                             </div>
                                         </div>
@@ -484,25 +492,25 @@ export default function AuditTask() {
                                         <div className="space-y-1">
                                             <h3 className="text-lg font-black text-white line-clamp-1 leading-tight">{p.title || p.id}</h3>
                                             <p className="text-sm font-bold text-slate-400 flex items-center gap-1 group-hover:text-blue-500 transition-colors">
-                                                <CheckCircle2 size={14} /> Ref: {p.id}
+                                                <CheckCircle2 size={14} />  번호: {p.id}
                                             </p>
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-4 py-6 border-y border-white/5">
                                             <div className="space-y-1">
-                                                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Status</p>
-                                                <p className="text-xs font-bold text-blue-400 truncate">{p.status}</p>
+                                                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">진행 상태</p>
+                                                <p className="text-xs font-bold text-blue-400 truncate">{statusLabel(p.status)}</p>
                                             </div>
                                             <div className="space-y-1">
-                                                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Findings</p>
+                                                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">검토 항목</p>
                                                 <p className="text-xs font-bold text-white truncate">{p.findings_count || 0}</p>
                                             </div>
                                         </div>
 
                                         <div className="space-y-2">
-                                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Audit Scope</p>
+                                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">감사 범위</p>
                                             <p className="text-xs text-slate-500 font-medium line-clamp-2 leading-relaxed">
-                                                {p.audit_scope || 'No scope defined for this audit project.'}
+                                                {p.audit_scope || '아직 감사 범위를 입력하지 않았습니다.'}
                                             </p>
                                         </div>
 
@@ -512,7 +520,7 @@ export default function AuditTask() {
                                                 <div className="w-8 h-8 rounded-full border-2 border-slate-900 bg-blue-900 flex items-center justify-center text-[10px] font-bold text-blue-400 italic">G</div>
                                             </div>
                                             <div className="flex items-center gap-1 text-slate-300 group-hover:text-blue-500 transition-all font-black text-[10px] uppercase tracking-widest">
-                                                Open Portfolio <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                                                프로젝트 보기 <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
                                             </div>
                                         </div>
                                     </div>
@@ -531,8 +539,8 @@ export default function AuditTask() {
                         <Card className="max-w-4xl w-full max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200 bg-[#0B1221] border-white/10">
                             <div className="p-8 border-b border-white/10 flex justify-between items-center bg-[#0B1221] sticky top-0 z-10">
                                 <div>
-                                    <h2 className="text-2xl font-black text-white tracking-tight">AuditFlow Analytics</h2>
-                                    <p className="text-slate-500 text-sm font-medium">연간 실사 성과 및 탐지 통계를 심층 분석합니다.</p>
+                                    <h2 className="text-2xl font-black text-white tracking-tight">감사 통계</h2>
+                                    <p className="text-slate-500 text-sm font-medium">연도별 감사 활동과 점검 결과를 살펴보세요.</p>
                                 </div>
                                 <button onClick={() => setShowReport(false)} className="p-2 hover:bg-white/5 rounded-full transition-all">
                                     <X size={24} className="text-slate-400" />
@@ -543,7 +551,7 @@ export default function AuditTask() {
                                 {/* Controls */}
                                 <div className="flex items-center gap-6 p-6 bg-white/5 rounded-[32px] border border-white/10">
                                     <div className="flex items-center gap-4">
-                                        <span className="text-xs font-black uppercase tracking-widest text-slate-400">Target Year</span>
+                                        <span className="text-xs font-black uppercase tracking-widest text-slate-400">기준 연도</span>
                                         <input
                                             type="number"
                                             value={reportYear}
@@ -552,28 +560,29 @@ export default function AuditTask() {
                                         />
                                     </div>
                                     <div className="flex items-center gap-4 border-l border-slate-200 pl-6">
-                                        <span className="text-xs font-black uppercase tracking-widest text-slate-400">Analysis Span</span>
+                                        <span className="text-xs font-black uppercase tracking-widest text-slate-400">조회 기간</span>
                                         <select
                                             value={reportPeriod}
                                             onChange={e => setReportPeriod(parseInt(e.target.value))}
                                             className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 font-bold text-white outline-none"
                                         >
-                                            <option value={3}>Last 3 Years</option>
-                                            <option value={5}>Last 5 Years</option>
+                                            <option value={3}>최근 3년</option>
+                                            <option value={5}>최근 5년</option>
                                         </select>
                                     </div>
                                     <button
                                         onClick={() => fetchReport(reportYear, reportPeriod)}
                                         className="ml-auto bg-blue-600 text-white px-6 py-2 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-200"
                                     >
-                                        RE-GENERATE REPORT
+                                        
+                                        다시 조회
                                     </button>
                                 </div>
 
                                 {reportLoading ? (
                                     <div className="py-20 flex flex-col items-center justify-center gap-4 text-slate-400">
                                         <Loader2 className="animate-spin" size={40} />
-                                        <p className="font-bold uppercase tracking-widest text-xs">Computing Cross-Year Analytics...</p>
+                                        <p className="font-bold uppercase tracking-widest text-xs">연도별 통계를 계산하고 있습니다.</p>
                                     </div>
                                 ) : reportData && (
                                     <div className="space-y-12 animate-in fade-in duration-500">
@@ -584,8 +593,8 @@ export default function AuditTask() {
                                                     <TrendingUp className="text-blue-400" size={20} />
                                                 </div>
                                                 <div>
-                                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Total Findings</p>
-                                                    <p className="text-3xl font-black">{reportData.total_findings} <span className="text-sm font-medium text-slate-400">cases</span></p>
+                                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">검토 항목</p>
+                                                    <p className="text-3xl font-black">{reportData.total_findings} <span className="text-sm font-medium text-slate-400">건</span></p>
                                                 </div>
                                             </div>
                                             <div className="p-8 rounded-[32px] bg-white border border-slate-200 space-y-4 shadow-sm">
@@ -593,8 +602,8 @@ export default function AuditTask() {
                                                     <AlertCircle className="text-rose-500" size={20} />
                                                 </div>
                                                 <div>
-                                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Avg Risk Density</p>
-                                                    <p className="text-3xl font-black text-white">{(reportData.total_findings / reportPeriod).toFixed(1)} <span className="text-sm font-medium text-slate-400">yearly</span></p>
+                                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">평균 검토 항목 수</p>
+                                                    <p className="text-3xl font-black text-white">{(reportData.total_findings / reportPeriod).toFixed(1)} <span className="text-sm font-medium text-slate-400">연간</span></p>
                                                 </div>
                                             </div>
                                             <div className="p-8 rounded-[32px] bg-white/5 border border-white/10 space-y-4 shadow-sm">
@@ -602,7 +611,7 @@ export default function AuditTask() {
                                                     <History className="text-emerald-500" size={20} />
                                                 </div>
                                                 <div>
-                                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Performance Index</p>
+                                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">업무 진행률</p>
                                                     <p className="text-3xl font-black text-white">{reportData?.avg_compliance || 0.0} <span className="text-sm font-medium text-slate-400">%</span></p>
                                                 </div>
                                             </div>
@@ -611,7 +620,7 @@ export default function AuditTask() {
                                         {/* Chart */}
                                         <div className="space-y-6">
                                             <h3 className="text-xs font-black uppercase tracking-[0.3em] text-slate-400 flex items-center gap-2">
-                                                <TrendingUp size={14} /> Yearly Risk Trends & Activity
+                                                <TrendingUp size={14} />  연도별 검토 항목과 감사 활동
                                             </h3>
                                             <div className="flex items-end justify-between h-48 gap-4 pt-10">
                                                 {reportData.year_data.map((y, idx: number) => {
@@ -631,7 +640,7 @@ export default function AuditTask() {
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                            <span className="text-xs font-black text-slate-500 group-hover:text-blue-400 transition-colors uppercase tracking-widest">{y.year}Y</span>
+                                                            <span className="text-xs font-black text-slate-500 group-hover:text-blue-400 transition-colors uppercase tracking-widest">{y.year}년</span>
                                                         </div>
                                                     );
                                                 })}
@@ -642,10 +651,11 @@ export default function AuditTask() {
 
                                 <div className="pt-10 flex justify-between items-center border-t border-white/10">
                                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        AuditFlow Precision Analytics Engine v4.0
+                                        
+                                        AuditFlow 감사 통계
                                     </p>
                                     <button className="text-blue-600 font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:underline">
-                                        <Download size={14} /> Export to PDF Report
+                                        <Download size={14} />  인쇄 / PDF 저장
                                     </button>
                                 </div>
                             </div>

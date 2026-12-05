@@ -1,3 +1,5 @@
+import { userError } from '../lib/audit-language';
+import writingStyle from '../content/writing-style.ko.txt?raw';
 
 
 import { ChatMessage } from "../types";
@@ -19,7 +21,7 @@ export const sendMessageToGemini = async (
   hasUploadedFiles: boolean
 ): Promise<GeminiResponse> => {
   try {
-    const context = systemInstruction;
+    const context = `${systemInstruction}\n\n${writingStyle}`;
 
     // Call our own backend API route instead of Gemini API directly
     const apiResponse = await fetch('/api/gemini', {
@@ -40,6 +42,6 @@ export const sendMessageToGemini = async (
 
   } catch (error: any) {
     console.error("API call error:", error);
-    return { error: error.message || "AuditFlow AI에 연결하는 중 오류가 발생했습니다." };
+    return { error: userError(error) };
   }
 };

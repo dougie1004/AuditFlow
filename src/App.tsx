@@ -23,6 +23,7 @@ import KnowledgeBase from './pages/KnowledgeBase';
 import CorpCardAudit from "./pages/CorpCardAudit";
 import AIAssistant from "./pages/AIAssistant";
 import AuditReport from "./pages/AuditReport";
+import IssueTracker from "./pages/IssueTracker";
 import AuditTask from "./pages/AuditTask";
 import Login from "./pages/Login";
 import RemediationDashboard from "./pages/RemediationDashboard";
@@ -41,12 +42,13 @@ import ScenarioManager from "./pages/ScenarioManager";
 import AuditLifecycle from "./pages/debug/AuditLifecycle";
 
 import { AppConfig } from "./types";
-import { isTauri } from "./lib/tauri-bridge";
+import { isTauri, isWorkflowTest } from "./lib/tauri-bridge";
 
 // [Context] 전역 상태 관리 (인증 및 프로젝트 스코프)
 interface AppContextType {
   user: { tier: string } | null;
   activeProject: string | null;
+  activeProjectTitle: string | null;
   setActiveProject: (id: string | null) => void;
   logout: () => void;
   config: AppConfig;
@@ -69,8 +71,9 @@ export const useApp = () => {
 };
 
 export default function App() {
-  const { isRegistered, checkRegistration, isLoading: isAuthLoading } = useAuthStore();
-  const [activeProject, setActiveProject] = useState<string | null>(null);
+  const { isRegistered, checkRegistration, isChecking: isAuthLoading, checkError, user: authUser } = useAuthStore();
+  const [activeProject, setActiveProject] = useState<string | null>(() => localStorage.getItem("auditflow_active_project"));
+  const [activeProjectTitle, setActiveProjectTitle] = useState<string | null>(null);
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
 
   useEffect(() => {
@@ -87,36 +90,51 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => {
+    if (activeProject) localStorage.setItem('auditflow_active_project', activeProject);
+    else localStorage.removeItem('auditflow_active_project');
+  }, [activeProject]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setActiveProjectTitle(null);
+    if (activeProject) safeInvoke<Array<{ id: string; title: string }>>('get_audit_projects')
+      .then(projects => { if (!cancelled) setActiveProjectTitle(projects.find(project => project.id === activeProject)?.title || null); })
+      .catch(error => console.error('Project name lookup failed', error));
+    return () => { cancelled = true; };
+  }, [activeProject]);
+
   const updateConfig = (patch: Partial<AppConfig>) => {
     const newConfig = { ...config, ...patch };
     setConfig(newConfig);
     localStorage.setItem('auditflow_config', JSON.stringify(newConfig));
   };
 
-  // 전역 에러 리스너
-  useEffect(() => {
-    const handleError = (e: any) => {
-      alert(`[SYSTEM ALERT] ${e.detail}`);
-    };
-    window.addEventListener('app-error', handleError as any);
-    return () => window.removeEventListener('app-error', handleError as any);
-  }, []);
-
   if (isAuthLoading) {
     return (
         <div className="fixed inset-0 bg-[#020617] flex items-center justify-center">
             <div className="flex flex-col items-center gap-4">
                 <div className="w-12 h-12 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin" />
-                <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">Initializing Core...</span>
+                <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">화면을 불러오는 중입니다...</span>
             </div>
         </div>
     );
   }
 
+  if (checkError) {
+    return <div className="fixed inset-0 bg-[#020617] flex items-center justify-center text-slate-200">
+      <div className="max-w-md p-8 text-center space-y-5">
+        <h1 className="text-xl font-bold">앱에 연결하지 못했습니다</h1>
+        <p role="alert" className="text-sm text-slate-400">{checkError}</p>
+        <button type="button" onClick={() => void checkRegistration()} className="rounded-xl bg-blue-600 px-6 py-3 font-bold">다시 시도</button>
+      </div>
+    </div>;
+  }
+
   if (!isRegistered) {
     return (
-      <AppContext.Provider value={{ user: null, activeProject, setActiveProject, logout: () => {}, config, updateConfig }}>
-        <AuditProvider>
+      <AppContext.Provider value={{ user: null, activeProject, activeProjectTitle, setActiveProject, logout: () => {}, config, updateConfig }}>
+        <AuditProvider projectId={activeProject}>
           <SetupWizard />
         </AuditProvider>
       </AppContext.Provider>
@@ -124,8 +142,8 @@ export default function App() {
   }
 
   return (
-    <AppContext.Provider value={{ user: { tier: config.userTier }, activeProject, setActiveProject, logout: () => {}, config, updateConfig }}>
-      <AuditProvider>
+    <AppContext.Provider value={{ user: { tier: authUser?.tier || config.userTier }, activeProject, activeProjectTitle, setActiveProject, logout: () => {}, config, updateConfig }}>
+      <AuditProvider projectId={activeProject}>
         <Router>
           <Routes>
             <Route path="/*" element={<Layout />} />
@@ -137,16 +155,27 @@ export default function App() {
 }
 
 function Layout() {
-  const { user, activeProject, setActiveProject, logout } = useApp();
+  const [appError, setAppError] = useState<string | null>(null);
+  // 전역 에러 리스너
+  useEffect(() => {
+    const handleError = (e: any) => {
+      setAppError(String(e.detail || '작업을 마치지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+    };
+    window.addEventListener('app-error', handleError as any);
+    return () => window.removeEventListener('app-error', handleError as any);
+  }, []);
+
+
+  const { user, activeProject, activeProjectTitle, setActiveProject, logout } = useApp();
   const [isSidebarOpen, setSidebarOpen] = useState(window.innerWidth > 1024);
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
+  const [isMobile, setIsMobile] = useState(window.innerWidth <= 1024);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
     const handleResize = () => {
       const width = window.innerWidth;
-      setIsMobile(width <= 768);
+      setIsMobile(width <= 1024);
       if (width > 1024) setSidebarOpen(true);
     };
     window.addEventListener("resize", handleResize);
@@ -162,7 +191,7 @@ function Layout() {
           <div style={{ background: "white", padding: "6px 10px", borderRadius: "10px" }}>
             <img src={auditflowLogo as any} alt="AuditFlow" style={{ height: "24px", width: "auto", display: "block", objectFit: "contain" }} />
           </div>
-          <button onClick={() => setSidebarOpen(!isSidebarOpen)} style={{ background: "none", border: "none", color: "white" }}>
+          <button aria-label={isSidebarOpen ? "메뉴 닫기" : "메뉴 열기"} aria-expanded={isSidebarOpen} onClick={() => setSidebarOpen(!isSidebarOpen)} style={{ background: "none", border: "none", color: "white" }}>
             {isSidebarOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
         </div>
@@ -192,7 +221,7 @@ function Layout() {
             </div>
             <div className="mt-4 px-1 flex items-center gap-2">
               <div className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest border ${user?.tier === 'Enterprise' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-blue-100 text-blue-700 border-blue-200'}`}>
-                {user?.tier} PLAN
+                {({ Trial: '무료 체험', Standard: '기본', Pro: '프로', Enterprise: '기업용' } as Record<string, string>)[user?.tier || ''] || user?.tier} 요금제
               </div>
               <button onClick={logout} className="ml-auto text-slate-500 hover:text-white transition-colors" title="로그아웃"><LogOut size={14} /></button>
             </div>
@@ -201,7 +230,7 @@ function Layout() {
 
         {/* [Scope Selector] Current Audit Project */}
         <div className="mb-10 px-2 mt-4">
-          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1 opacity-50">Active Audit Context</p>
+          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1 opacity-50">선택한 프로젝트</p>
           <div
             onClick={() => navigate('/portfolio')}
             className={`p-5 rounded-[22px] border cursor-pointer transition-all duration-300 ${activeProject ? 'bg-gradient-to-br from-blue-600/20 to-indigo-600/10 border-blue-500/30 text-white shadow-xl shadow-blue-950/20' : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'}`}
@@ -210,20 +239,20 @@ function Layout() {
               <div className={`p-2 rounded-xl ${activeProject ? 'bg-blue-600/20 text-blue-400' : 'bg-slate-800 text-slate-600'}`}>
                 <FileText size={16} />
               </div>
-              <span className="text-[10px] font-black uppercase tracking-tight opacity-70">활성 감사 컨텍스트 (Active)</span>
+              <span className="text-[10px] font-black uppercase tracking-tight opacity-70">진행할 프로젝트</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black truncate max-w-[150px] tracking-tight">{activeProject || '전사 통합 감사 (Whole Company)'}</span>
+              <span className="text-[10px] font-black truncate max-w-[150px] tracking-tight">{activeProjectTitle || activeProject || '전체 프로젝트'}</span>
               {activeProject ? (
                 <div
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (window.confirm("현재 활성 감사 컨텍스트를 해제하시겠습니까?")) {
+                    if (window.confirm("프로젝트 선택을 해제할까요?")) {
                       setActiveProject(null);
                     }
                   }}
                   className="p-1 rounded-full hover:bg-white/20 transition-colors"
-                  title="컨텍스트 해제"
+                  title="프로젝트 선택 해제"
                 >
                   <X size={14} className="opacity-60 hover:opacity-100 hover:text-rose-400" />
                 </div>
@@ -235,38 +264,39 @@ function Layout() {
           {!activeProject && location.pathname !== '/tasks' && (
             <div className="flex items-center gap-2 mt-3 px-1">
               <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-              <p className="text-[9px] text-blue-400 font-bold tracking-tight">프로젝트를 선택하여 인사이트를 확인하세요</p>
+              <p className="text-[9px] text-blue-400 font-bold tracking-tight">먼저 프로젝트를 선택해 주세요.</p>
             </div>
           )}
         </div>
 
         <nav style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-4 mb-2 px-4 opacity-50">Command & Control</p>
-          <NavItem to="/" icon={<LayoutDashboard size={18} />} label="종합 감사 대시보드" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
+          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-4 mb-2 px-4 opacity-50">현황</p>
+          <NavItem to="/" icon={<LayoutDashboard size={18} />} label="감사 현황" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
 
-          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-4 mb-2 px-4 opacity-50">Intelligent Layer</p>
-          <NavItem to="/import" icon={<Database size={18} />} label="감사 데이터 업로드" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
-          <NavItem to="/workspace" icon={<Layers size={18} />} label="감사 실행 워크스페이스" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} disabled={!activeProject} />
-          <NavItem to="/ai" icon={<MessageSquare size={18} />} label="AuditFlow AI 어시스턴트" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
-          <NavItem to="/flux-analysis" icon={<BrainCircuit size={18} />} label="Flux (시계열 변화 분석)" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} disabled={!activeProject} />
+          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-4 mb-2 px-4 opacity-50">자료 검토</p>
+          <NavItem to="/import" icon={<Database size={18} />} label="자료 올리기" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
+          <NavItem to="/workspace" icon={<Layers size={18} />} label="자료 검토" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} disabled={!activeProject} />
+          <NavItem to="/issues" icon={<ListChecks size={18} />} label="검토 사항과 소명" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} disabled={!activeProject} />
+          <NavItem to="/ai" icon={<MessageSquare size={18} />} label="AI에게 질문" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
+          <NavItem to="/flux-analysis" icon={<BrainCircuit size={18} />} label="거래 추이" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} disabled={!activeProject} />
 
-          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-4 mb-2 px-4 opacity-50">Management</p>
-          <NavItem to="/portfolio" icon={<FileText size={18} />} label="감사 프로젝트 관리" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
-          <NavItem to="/report" icon={<FileText size={18} />} label="감사 결론 및 보고서" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} disabled={!activeProject} />
-          <NavItem to="/scenarios" icon={<Activity size={18} />} label="감사 시나리오 관리" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
+          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-4 mb-2 px-4 opacity-50">프로젝트 관리</p>
+          <NavItem to="/portfolio" icon={<FileText size={18} />} label="프로젝트 관리" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
+          <NavItem to="/report" icon={<FileText size={18} />} label="감사 보고서" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} disabled={!activeProject} />
+          <NavItem to="/scenarios" icon={<Activity size={18} />} label="점검 기준" currentPath={location.pathname} onClick={() => isMobile && setSidebarOpen(false)} />
 
           <div className="mt-8 pt-4 border-t border-slate-800">
-            <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-2 px-4">System Admin</p>
+            <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-2 px-4">설정</p>
             <div
               onClick={async () => {
                 const status = await safeInvoke<string>('get_gemini_api_key').catch(() => "미설정");
-                const newKey = prompt(`Gemini API Key를 설정합니다.\n현재: ${status}\n\n새 Key를 입력하세요 (취소 시 기존 유지):`, "");
+                const newKey = prompt(`Gemini 연결 키를 입력해 주세요.\n현재 상태: ${status}\n\n취소하면 기존 설정을 유지합니다.`, "");
                 if (newKey !== null && newKey.trim() !== "") {
                   try {
                     await safeInvoke('set_gemini_api_key', { key: newKey.trim() });
-                    alert("API Key가 성공적으로 저장되었습니다.");
+                    alert("AI 연결 설정을 저장했습니다.");
                   } catch (e) {
-                    alert("저장 중 오류 발생: " + e);
+                    alert("저장하지 못했습니다: " + e);
                   }
                 }
               }}
@@ -275,7 +305,7 @@ function Layout() {
               <div className="w-5 h-5 flex items-center justify-center">
                 <Settings size={18} />
               </div>
-              <span>설정 (AI API Key)</span>
+              <span>AI 연결 설정</span>
             </div>
           </div>
         </nav>
@@ -289,30 +319,38 @@ function Layout() {
             <div style={{ display: "flex", flexDirection: "column" }}>
               <h1 className="text-xl font-bold tracking-tighter text-blue-400">AUDITFLOW <span className="text-xs text-slate-500 ml-2">v4.2</span></h1>
               <div className="flex items-center gap-2 mt-0.5">
-                <span style={{ fontSize: "10px", fontWeight: "800", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1.2px" }}>초정밀 진단 엔진 가동 중</span>
+                <span style={{ fontSize: "10px", fontWeight: "800", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1.2px" }}>감사 업무를 한곳에서</span>
               </div>
             </div>
             {activeProject && (
               <div className="bg-blue-500/10 text-blue-400 px-4 py-2 rounded-2xl border border-blue-500/20 flex items-center gap-2.5 ml-6 shadow-sm">
                 <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-                <span className="text-[10px] font-black uppercase tracking-widest">Active: {activeProject}</span>
+                <span className="text-[10px] font-black uppercase tracking-widest">선택한 프로젝트: {activeProjectTitle || activeProject}</span>
               </div>
             )}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "28px" }}>
             <div className="flex flex-col items-end">
-              <span style={{ fontSize: "10px", fontWeight: "900", color: "#475569", textTransform: "uppercase", letterSpacing: "2.5px" }}>Powered By</span>
-              <span style={{ fontSize: "12px", fontWeight: "900", color: "#94a3b8", letterSpacing: "-0.3px" }}>Core AI Engine</span>
+              <span style={{ fontSize: "10px", fontWeight: "900", color: "#475569", textTransform: "uppercase", letterSpacing: "2.5px" }}></span>
+              <span style={{ fontSize: "12px", fontWeight: "900", color: "#94a3b8", letterSpacing: "-0.3px" }}>Insightrix</span>
             </div>
             <div style={{ height: "40px", width: "1px", background: "rgba(255,255,255,0.05)" }} />
             <div style={{ width: "64px", height: "64px", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", background: "rgba(255,255,255,0.02)", borderRadius: "18px", border: "1px solid rgba(255,255,255,0.05)" }}>
-              <img src={insightrixLogo as any} alt="Engine" style={{ width: "140%", height: "140%", objectFit: "contain", display: "block", opacity: 0.8 }} />
+              <img src={insightrixLogo as any} alt="서비스 로고" style={{ width: "140%", height: "140%", objectFit: "contain", display: "block", opacity: 0.8 }} />
             </div>
           </div>
         </header>
 
         <div style={{ flex: 1, overflowY: "auto" }}>
+          {appError && <div role="alert" className="mx-6 mt-4 flex items-start justify-between gap-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            <p>{appError}</p>
+            <button type="button" aria-label="알림 닫기" onClick={() => setAppError(null)} className="shrink-0 rounded p-1 hover:bg-white/10"><X size={16} /></button>
+          </div>}
+
+          {isWorkflowTest() && <p role="status" className="bg-violet-500/10 px-6 py-3 text-sm text-violet-200">테스트용 화면입니다. 별도로 저장한 예시 자료로만 점검합니다.</p>}
+          {!isTauri() && !isWorkflowTest() && <p role="status" className="bg-amber-500/10 px-6 py-3 text-sm text-amber-200">예시 화면입니다. 실제 자료를 점검하거나 보고서를 만들려면 데스크톱 앱을 사용해 주세요.</p>}
           <Routes>
+            <Route path="/issues" element={<IssueTracker />} />
             <Route path="/" element={<Dashboard />} />
             <Route path="/import" element={<DataImport />} />
             <Route path="/data-upload/:id" element={<DataImport />} />
@@ -328,7 +366,7 @@ function Layout() {
             <Route path="/scenarios" element={<ScenarioManager />} />
 
             {/* Debug Routes (Hidden) */}
-            <Route path="/debug/audit-lifecycle" element={<AuditLifecycle />} />
+            {import.meta.env.DEV && <Route path="/debug/audit-lifecycle" element={<AuditLifecycle />} />}
           </Routes>
         </div>
       </main>

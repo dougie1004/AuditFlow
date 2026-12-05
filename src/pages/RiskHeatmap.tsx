@@ -1,3 +1,4 @@
+import { categoryLabel } from '../lib/audit-language';
 ﻿import { useState, useEffect } from "react";
 import { safeInvoke } from "../lib/tauri-bridge";
 import ReactMarkdown from 'react-markdown';
@@ -61,27 +62,27 @@ const CustomTooltip = ({ active, payload }: any) => {
                 </div>
                 <div className="space-y-3">
                     <div className="flex justify-between text-[10px] uppercase tracking-[0.2em] font-black opacity-40">
-                        <span>Category</span>
-                        <span className="text-white">{data.category}</span>
+                        <span>업무 영역</span>
+                        <span className="text-white">{categoryLabel(data.category)}</span>
                     </div>
                     <div className="flex justify-between items-center bg-white/5 p-2.5 rounded-xl border border-white/5">
-                        <span className="text-[10px] uppercase font-black tracking-widest opacity-60">Risk Zone</span>
+                        <span className="text-[10px] uppercase font-black tracking-widest opacity-60">위험 구간</span>
                         <span className={`px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest ${riskZone === 'Critical' ? 'bg-rose-500/20 text-rose-500 border border-rose-500/20 shadow-[0_0_10px_rgba(244,63,94,0.2)]' : riskZone === 'High' ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20' : 'bg-blue-500/20 text-blue-500 border border-blue-500/20'}`}>
                             {riskZone}
                         </span>
                     </div>
                     <div className="grid grid-cols-2 gap-3 mt-4">
                         <div className="text-center bg-white/5 rounded-2xl p-3 border border-white/5">
-                            <p className="text-[8px] opacity-40 uppercase font-black mb-1 text-white tracking-[0.2em]">Impact (Y)</p>
+                            <p className="text-[8px] opacity-40 uppercase font-black mb-1 text-white tracking-[0.2em]">영향도 (세로축)</p>
                             <p className="text-2xl font-black text-blue-500">{data.impact_score}</p>
                         </div>
                         <div className="text-center bg-white/5 rounded-2xl p-3 border border-white/5">
-                            <p className="text-[8px] opacity-40 uppercase font-black mb-1 text-white tracking-[0.2em]">Likelihood (X)</p>
+                            <p className="text-[8px] opacity-40 uppercase font-black mb-1 text-white tracking-[0.2em]">발생 가능성 (가로축)</p>
                             <p className="text-2xl font-black text-amber-500">{data.likelihood_score}</p>
                         </div>
                     </div>
                     <div className="mt-3 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-slate-600 italic">
-                        <History size={12} /> Last Audit: {data.last_audit_year}년
+                        <History size={12} />  최근 감사: {data.last_audit_year}년
                     </div>
                 </div>
             </div>
@@ -174,7 +175,7 @@ export default function RiskHeatmap() {
                 risk_score: editImpact * editLikelihood,
                 importance: (editImpact * editLikelihood) >= 50 ? "High" : "Medium",
                 days: 14,
-                description: aiAnalysis?.audit_approach || "AI Risk Assessment based audit scope."
+                description: aiAnalysis?.audit_approach || "AI 참고 의견을 바탕으로 정리한 감사 범위입니다. 검토 후 확정해 주세요."
             });
             alert(`[Success] Draft Audit Plan created for ${selectedEntity.unit_name}.`);
             setSelectedEntity(null);
@@ -250,7 +251,7 @@ export default function RiskHeatmap() {
             await safeInvoke("force_seed_universe");
             setPriorityReport("");
             await fetchData();
-            alert("샘플 데이터가 성공적으로 생성되었습니다.");
+            alert("예시 자료를 만들었습니다.");
         } catch (err) {
             alert(err);
         } finally {
@@ -267,21 +268,22 @@ export default function RiskHeatmap() {
                     <div className="animate-in slide-in-from-left duration-700">
                         <div className="flex items-center gap-2 mb-3">
                             <Target className="text-blue-500 w-5 h-5 shadow-[0_0_10px_rgba(59,130,246,0.5)]" />
-                            <span className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">Risk-Based Audit Strategy</span>
+                            <span className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">감사 우선순위 정하기</span>
                         </div>
-                        <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic">Audit Universe <span className="text-blue-500">Risk Heatmap</span></h1>
+                        <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic">감사 대상 목록 <span className="text-blue-500">위험도 분포</span></h1>
                         <p className="text-slate-500 font-medium mt-3 max-w-3xl leading-relaxed text-lg">
-                            시스템 외부에서 일어나는 비공식 '그림자 프로세스'와 담당자 로컬 데이터, 전사 로그를 AI가 상시 분석하여 <strong className="text-rose-500 font-black">감사 우선순위</strong>가 높은 고위험 영역을 식별합니다.
+                            
+                            등록한 부서와 업무의 영향도, 발생 가능성을 비교해 <strong className="text-rose-500 font-black">감사 우선순위</strong>를 정합니다. 자료가 없는 영역은 별도로 확인해 주세요.
                         </p>
                     </div>
                     <div className="flex gap-4 items-center">
                         <div className="flex items-center gap-4 bg-white/5 border border-white/10 px-5 py-3 rounded-2xl shadow-xl transition-all hover:bg-white/10">
                             <div className="flex flex-col">
-                                <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest leading-none mb-1.5">Audit Engine</span>
+                                <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest leading-none mb-1.5">점검 기능</span>
                                 <div className="flex items-center gap-2">
                                     <div className={`w-2 h-2 rounded-full ${useLiveAi ? 'bg-blue-500 animate-pulse' : 'bg-slate-700'}`} />
                                     <span className={`text-[10px] font-black uppercase tracking-tight ${useLiveAi ? 'text-blue-400' : 'text-slate-600'}`}>
-                                        {useLiveAi ? 'GEMINI 3.0 ACTIVE' : 'LOCAL SIMULATOR'}
+                                        {useLiveAi ? 'GEMINI 3.0 ACTIVE' : '예시 자료로 계산'}
                                     </span>
                                 </div>
                             </div>
@@ -302,13 +304,13 @@ export default function RiskHeatmap() {
                             onClick={handleGeneratePriorityReport}
                             className="bg-blue-600 text-white px-8 py-5 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-900/40 flex items-center gap-3 active:scale-95"
                         >
-                            <BrainCircuit size={20} /> AI 우선순위 산출
+                            <BrainCircuit size={20} />  AI로 우선순위 정리
                         </button>
                         <button
                             onClick={() => setIsAddModalOpen(true)}
                             className="bg-slate-800 text-white px-8 py-5 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-700 transition-all border border-white/5 shadow-xl flex items-center gap-3 active:scale-95"
                         >
-                            <Plus size={20} /> 대상(Entity) 추가
+                            <Plus size={20} />  감사 대상 추가
                         </button>
                     </div>
                 </div>
@@ -319,11 +321,11 @@ export default function RiskHeatmap() {
                     <div className="lg:col-span-8 bg-white/5 border border-white/10 rounded-[48px] p-10 md:p-14 shadow-2xl relative overflow-hidden group">
                         <div className="flex justify-between items-center mb-12">
                             <div>
-                                <h3 className="text-2xl font-black text-white tracking-tight italic uppercase">리스크 집중 구획 분석 <span className="text-slate-600 font-medium">(4-Quadrant)</span></h3>
+                                <h3 className="text-2xl font-black text-white tracking-tight italic uppercase">위험 구간별 현황 <span className="text-slate-600 font-medium">네 구간으로 비교</span></h3>
                                 <div className="flex items-center gap-8 mt-4">
-                                    <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.5)]" /> <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Critical Zone</span></div>
-                                    <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]" /> <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">High Strategic</span></div>
-                                    <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]" /> <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Management Area</span></div>
+                                    <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.5)]" /> <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">우선 감사 구간</span></div>
+                                    <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]" /> <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">중요 업무 구간</span></div>
+                                    <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]" /> <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">관리 대상 구간</span></div>
                                 </div>
                             </div>
                             <div className="p-4 bg-rose-500/10 text-rose-500 rounded-2xl border border-rose-500/20"><Zap size={24} className="fill-rose-500" /></div>
@@ -332,20 +334,20 @@ export default function RiskHeatmap() {
                         <div className="h-[550px] w-full relative bg-slate-900/40 rounded-[40px] border border-white/5 p-6 backdrop-blur-sm">
                             {/* Static Quadrant Labels in Corners */}
                             <div className="absolute top-10 right-10 text-right pointer-events-none z-20">
-                                <span className="inline-block text-[11px] font-black text-rose-500 uppercase tracking-widest bg-rose-500/10 backdrop-blur-md px-4 py-2 rounded-xl border border-rose-500/20 shadow-lg mb-2">Zone 1: Must Audit</span>
-                                <p className="text-[10px] text-slate-500 font-black uppercase tracking-tight max-w-[160px] leading-relaxed">High Exposure / Immediate Action Required</p>
+                                <span className="inline-block text-[11px] font-black text-rose-500 uppercase tracking-widest bg-rose-500/10 backdrop-blur-md px-4 py-2 rounded-xl border border-rose-500/20 shadow-lg mb-2">1구간: 우선 감사</span>
+                                <p className="text-[10px] text-slate-500 font-black uppercase tracking-tight max-w-[160px] leading-relaxed">예상 영향이 커 먼저 확인할 대상</p>
                             </div>
                             <div className="absolute top-10 left-16 text-left pointer-events-none z-20">
-                                <span className="inline-block text-[11px] font-black text-amber-500 uppercase tracking-widest bg-amber-500/10 backdrop-blur-md px-4 py-2 rounded-xl border border-amber-500/20 shadow-lg mb-2">Zone 2: Strategic</span>
-                                <p className="text-[10px] text-slate-500 font-black uppercase tracking-tight max-w-[160px] leading-relaxed">Systemic Risk / Structural Improvement</p>
+                                <span className="inline-block text-[11px] font-black text-amber-500 uppercase tracking-widest bg-amber-500/10 backdrop-blur-md px-4 py-2 rounded-xl border border-amber-500/20 shadow-lg mb-2">2구간: 중요 업무</span>
+                                <p className="text-[10px] text-slate-500 font-black uppercase tracking-tight max-w-[160px] leading-relaxed">업무 구조와 내부통제를 살펴볼 대상</p>
                             </div>
                             <div className="absolute bottom-32 right-10 text-right pointer-events-none z-20">
-                                <span className="inline-block text-[11px] font-black text-blue-500 uppercase tracking-widest bg-blue-500/10 backdrop-blur-md px-4 py-2 rounded-xl border border-blue-500/20 shadow-lg mb-2">Zone 3: Compliance</span>
-                                <p className="text-[10px] text-slate-500 font-black uppercase tracking-tight max-w-[160px] leading-relaxed">Process Maturity / Periodic Check Required</p>
+                                <span className="inline-block text-[11px] font-black text-blue-500 uppercase tracking-widest bg-blue-500/10 backdrop-blur-md px-4 py-2 rounded-xl border border-blue-500/20 shadow-lg mb-2">3구간: 정기 점검</span>
+                                <p className="text-[10px] text-slate-500 font-black uppercase tracking-tight max-w-[160px] leading-relaxed">업무 절차를 주기적으로 확인할 대상</p>
                             </div>
                             <div className="absolute bottom-32 left-16 text-left pointer-events-none z-20">
-                                <span className="inline-block text-[11px] font-black text-emerald-500 uppercase tracking-widest bg-emerald-500/10 backdrop-blur-md px-4 py-2 rounded-xl border border-emerald-500/20 shadow-lg mb-2">Zone 4: Monitoring</span>
-                                <p className="text-[10px] text-slate-500 font-black uppercase tracking-tight max-w-[160px] leading-relaxed">Continuous Oversight / Stable Records</p>
+                                <span className="inline-block text-[11px] font-black text-emerald-500 uppercase tracking-widest bg-emerald-500/10 backdrop-blur-md px-4 py-2 rounded-xl border border-emerald-500/20 shadow-lg mb-2">4구간: 경과 관찰</span>
+                                <p className="text-[10px] text-slate-500 font-black uppercase tracking-tight max-w-[160px] leading-relaxed">현재 상태를 유지하며 변화를 살펴볼 대상</p>
                             </div>
 
                             <ResponsiveContainer width="100%" height="100%">
@@ -361,7 +363,7 @@ export default function RiskHeatmap() {
                                         fontSize={11}
                                         tick={{ fontWeight: 900, fill: '#64748b' }}
                                     >
-                                        <Label value="Likelihood / Vulnerability Index (X)" position="bottom" offset={35} style={{ textAnchor: 'middle', fontWeight: 900, fontSize: 13, fill: '#94a3b8', letterSpacing: '0.1em' }} />
+                                        <Label value="발생 가능성·내부통제 취약 정도 (가로축)" position="bottom" offset={35} style={{ textAnchor: 'middle', fontWeight: 900, fontSize: 13, fill: '#94a3b8', letterSpacing: '0.1em' }} />
                                     </XAxis>
                                     <YAxis
                                         type="number"
@@ -373,7 +375,7 @@ export default function RiskHeatmap() {
                                         fontSize={11}
                                         tick={{ fontWeight: 900, fill: '#64748b' }}
                                     >
-                                        <Label value="Financial & Strategic Impact (Y)" angle={-90} position="left" offset={0} style={{ textAnchor: 'middle', fontWeight: 900, fontSize: 13, fill: '#94a3b8', letterSpacing: '0.1em' }} />
+                                        <Label value="재무·업무 영향도 (세로축)" angle={-90} position="left" offset={0} style={{ textAnchor: 'middle', fontWeight: 900, fontSize: 13, fill: '#94a3b8', letterSpacing: '0.1em' }} />
                                     </YAxis>
                                     <ZAxis type="number" range={[500, 500]} />
                                     <Tooltip
@@ -389,7 +391,7 @@ export default function RiskHeatmap() {
                                     <ReferenceArea x1={0} x2={5} y1={0} y2={5} fill="#10b981" fillOpacity={0.02} stroke="none" />
 
                                     <Scatter
-                                        name="Audit Units"
+                                        name="감사 대상"
                                         data={entities}
                                         onClick={(e: any) => handleSelectForEdit(e.payload)}
                                     >
@@ -425,19 +427,20 @@ export default function RiskHeatmap() {
                         <div className="bg-white/5 border border-white/10 rounded-[48px] p-10 shadow-2xl h-full flex flex-col">
                             <div className="flex items-center gap-4 mb-8">
                                 <History className="text-blue-500" size={24} />
-                                <h3 className="text-xl font-black text-white tracking-tight italic uppercase">Audit Universe 상세</h3>
+                                <h3 className="text-xl font-black text-white tracking-tight italic uppercase">감사 대상 상세</h3>
                             </div>
 
                             <div className="space-y-5 flex-1 overflow-y-auto pr-3 custom-scrollbar">
                                 {entities.length === 0 ? (
                                     <div className="text-center py-24 bg-white/5 rounded-[40px] border border-dashed border-white/10">
                                         <Building2 className="mx-auto text-slate-700 mb-6 opacity-20" size={64} />
-                                        <p className="text-sm font-black text-slate-600 uppercase tracking-widest leading-relaxed">No entities detected in<br />current universe state.</p>
+                                        <p className="text-sm font-black text-slate-600 uppercase tracking-widest leading-relaxed">표시할 감사 대상이 없습니다.<br />부서나 업무를 먼저 등록해 주세요.</p>
                                         <button
                                             onClick={handleForceSeed}
                                             className="mt-8 px-8 py-4 bg-blue-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-900/40 active:scale-95"
                                         >
-                                            샘플 시나리오 생성하기
+                                            
+                                            예시 자료 만들기
                                         </button>
                                     </div>
                                 ) : (
@@ -453,7 +456,7 @@ export default function RiskHeatmap() {
                                             >
                                                 <div className="flex justify-between items-start mb-4">
                                                     <div>
-                                                        <p className={`text-[9px] font-black uppercase tracking-[0.2em] mb-1.5 ${selectedEntity?.id === e.id ? 'text-blue-100' : 'text-slate-600'}`}>{e.category}</p>
+                                                        <p className={`text-[9px] font-black uppercase tracking-[0.2em] mb-1.5 ${selectedEntity?.id === e.id ? 'text-blue-100' : 'text-slate-600'}`}>{categoryLabel(e.category)}</p>
                                                         <h4 className={`text-md font-black transition-colors tracking-tight ${selectedEntity?.id === e.id ? 'text-white' : 'text-slate-200'}`}>{e.unit_name}</h4>
                                                     </div>
                                                     <span className={`px-2.5 py-1 rounded-lg text-[8px] font-black uppercase tracking-widest ${isCritical ? 'bg-rose-500 text-white shadow-lg shadow-rose-900/40' : selectedEntity?.id === e.id ? 'bg-white/20 text-white' : 'bg-white/5 text-slate-500 border border-white/5'}`}>
@@ -462,7 +465,7 @@ export default function RiskHeatmap() {
                                                 </div>
                                                 <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest">
                                                     <div className="flex items-center gap-3">
-                                                        <span className={selectedEntity?.id === e.id ? 'text-blue-200' : 'text-slate-600'}>Exposure:</span>
+                                                        <span className={selectedEntity?.id === e.id ? 'text-blue-200' : 'text-slate-600'}>예상 영향 금액:</span>
                                                         <span className={`text-base ${selectedEntity?.id === e.id ? 'text-white' : 'text-slate-300'}`}>{total}</span>
                                                     </div>
                                                     <ChevronRight size={16} className={`opacity-40 group-hover:translate-x-1 transition-transform ${selectedEntity?.id === e.id ? 'text-white scale-125' : 'text-slate-600'}`} />
@@ -487,8 +490,8 @@ export default function RiskHeatmap() {
                                     <ShieldAlert size={24} />
                                 </div>
                                 <div>
-                                    <h3 className="text-2xl font-black text-white tracking-tight italic uppercase">리스크 정량 평가 <span className="text-slate-600 font-medium">Quantification</span></h3>
-                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.3em] mt-1.5">{selectedEntity.unit_name} • ID: {selectedEntity.id}</p>
+                                    <h3 className="text-2xl font-black text-white tracking-tight italic uppercase">위험 점수 평가 <span className="text-slate-600 font-medium">점수 계산</span></h3>
+                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.3em] mt-1.5">{selectedEntity.unit_name}  · 번호: {selectedEntity.id}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-3">
@@ -500,11 +503,11 @@ export default function RiskHeatmap() {
                                     {isSuggesting ? (
                                         <>
                                             <RefreshCw size={14} className="animate-spin" />
-                                            <span className="animate-pulse">Analyzing telemetry...</span>
+                                            <span className="animate-pulse">등록한 자료를 분석하고 있습니다.</span>
                                         </>
                                     ) : (
                                         <>
-                                            <RefreshCw size={14} /> AI 전문가 진단
+                                            <RefreshCw size={14} />  AI 참고 의견
                                         </>
                                     )}
                                 </button>
@@ -515,74 +518,16 @@ export default function RiskHeatmap() {
                         </div>
 
                         <div className="p-12 space-y-12 overflow-y-auto custom-scrollbar max-h-[70vh]">
-                            <div className="bg-blue-600/5 border border-blue-600/10 p-8 rounded-[32px] animate-in fade-in slide-in-from-top-4 duration-300 relative overflow-hidden">
-                                <div className="absolute top-0 right-0 p-8 opacity-5"><BrainCircuit size={64} /></div>
-                                <div className="flex items-center gap-3 mb-4">
-                                    <BrainCircuit size={18} className="text-blue-500" />
-                                    <span className="text-[11px] font-black text-blue-400 uppercase tracking-[0.2em]">Quantification Logic Explanation</span>
-                                </div>
-                                <p className="text-base text-slate-300 font-medium leading-[1.8] italic relative z-10">
-                                    {aiAnalysis ? `"${aiAnalysis.reason}"` : "시스템이 상시 모니터링 중인 리스크 패턴 분석 데이터가 없습니다. 상단 'AI 전문가 진단'을 통해 최신 리스크 매트릭스를 구성하십시오."}
-                                </p>
-                            </div>
+                            
 
                             {/* Detailed Breakdown */}
-                            {aiAnalysis && (
-                                <div className="grid grid-cols-2 gap-10 py-2 animate-in fade-in duration-500">
-                                    <div className="space-y-6">
-                                        <h6 className="text-[11px] font-black text-slate-500 uppercase tracking-[0.3em] border-b border-white/5 pb-3">Impact Metrics</h6>
-                                        <div className="space-y-4">
-                                            {[
-                                                { label: "Financial Loss", value: aiAnalysis.impact_breakdown.financial_loss },
-                                                { label: "Strategic Impt.", value: aiAnalysis.impact_breakdown.strategic_impact },
-                                                { label: "Reputation Defect", value: aiAnalysis.impact_breakdown.reputation_risk }
-                                            ].map((item, idx) => (
-                                                <div key={idx} className="space-y-2">
-                                                    <div className="flex justify-between text-[11px] font-black uppercase text-slate-400">
-                                                        <span className="tracking-tighter">{item.label}</span>
-                                                        <span className="text-white">{item.value}/10</span>
-                                                    </div>
-                                                    <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-                                                        <div
-                                                            className={`h-full rounded-full transition-all duration-1000 ${item.value >= 8 ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]' : item.value >= 5 ? 'bg-blue-500' : 'bg-emerald-500'}`}
-                                                            style={{ width: `${item.value * 10}%` }}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <div className="space-y-6">
-                                        <h6 className="text-[11px] font-black text-slate-500 uppercase tracking-[0.3em] border-b border-white/5 pb-3">Likelihood Metrics</h6>
-                                        <div className="space-y-4">
-                                            {[
-                                                { label: "History Index", value: aiAnalysis.likelihood_breakdown.historical_frequency },
-                                                { label: "Control Vulnerability", value: aiAnalysis.likelihood_breakdown.control_weakness },
-                                                { label: "Operational Complexity", value: aiAnalysis.likelihood_breakdown.process_complexity }
-                                            ].map((item, idx) => (
-                                                <div key={idx} className="space-y-2">
-                                                    <div className="flex justify-between text-[11px] font-black uppercase text-slate-400">
-                                                        <span className="tracking-tighter">{item.label}</span>
-                                                        <span className="text-white">{item.value}/10</span>
-                                                    </div>
-                                                    <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-                                                        <div
-                                                            className={`h-full rounded-full transition-all duration-1000 ${item.value >= 8 ? 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]' : item.value >= 5 ? 'bg-amber-400' : 'bg-emerald-500'}`}
-                                                            style={{ width: `${item.value * 10}%` }}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
+                            
 
                             <div className="space-y-8">
                                 <div className="flex justify-between items-end">
                                     <div className="space-y-2">
-                                        <p className="text-[11px] font-black text-slate-600 uppercase tracking-[0.3em]">Critical Dimension 1</p>
-                                        <h5 className="text-2xl font-black text-white italic">Inherent Impact <span className="text-slate-600">(전략 영향도)</span></h5>
+                                        <p className="text-[11px] font-black text-slate-600 uppercase tracking-[0.3em]">평가 항목 1</p>
+                                        <h5 className="text-2xl font-black text-white italic">업무 영향도 <span className="text-slate-600">문제가 생겼을 때의 영향</span></h5>
                                     </div>
                                     <span className="text-5xl font-black text-blue-500 tracking-tighter">{editImpact}</span>
                                 </div>
@@ -593,16 +538,16 @@ export default function RiskHeatmap() {
                                     className="w-full h-2 bg-slate-800 rounded-full appearance-none accent-blue-600 cursor-pointer shadow-inner"
                                 />
                                 <div className="flex justify-between text-[10px] font-black text-slate-700 uppercase tracking-[0.2em] px-1">
-                                    <span>Nominal</span>
-                                    <span>Extreme Scale</span>
+                                    <span>작음</span>
+                                    <span>큼</span>
                                 </div>
                             </div>
 
                             <div className="space-y-8">
                                 <div className="flex justify-between items-end">
                                     <div className="space-y-2">
-                                        <p className="text-[11px] font-black text-slate-600 uppercase tracking-[0.3em]">Critical Dimension 2</p>
-                                        <h5 className="text-2xl font-black text-white italic">Control Weakness <span className="text-slate-600">(취약성 지수)</span></h5>
+                                        <p className="text-[11px] font-black text-slate-600 uppercase tracking-[0.3em]">평가 항목 2</p>
+                                        <h5 className="text-2xl font-black text-white italic">내부통제 취약 정도 <span className="text-slate-600">점검·승인 절차의 부족 정도</span></h5>
                                     </div>
                                     <span className="text-5xl font-black text-amber-500 tracking-tighter">{editLikelihood}</span>
                                 </div>
@@ -613,8 +558,8 @@ export default function RiskHeatmap() {
                                     className="w-full h-2 bg-slate-800 rounded-full appearance-none accent-amber-500 cursor-pointer shadow-inner"
                                 />
                                 <div className="flex justify-between text-[10px] font-black text-slate-700 uppercase tracking-[0.2em] px-1">
-                                    <span>Optimized Control</span>
-                                    <span>Critically Vulnerable</span>
+                                    <span>관리가 잘 됨</span>
+                                    <span>보완이 필요함</span>
                                 </div>
                             </div>
 
@@ -622,12 +567,12 @@ export default function RiskHeatmap() {
                                 <div className="flex items-center gap-4">
                                     <div className="p-3 bg-slate-800 text-blue-500 rounded-2xl border border-white/5"><Zap size={20} /></div>
                                     <div>
-                                        <p className="text-[11px] font-black text-slate-600 uppercase tracking-widest mb-1">Risk Exposure Metric</p>
-                                        <p className="text-xl font-black text-white">Calculated Exposure: <span className="text-blue-500">{editImpact * editLikelihood}</span></p>
+                                        <p className="text-[11px] font-black text-slate-600 uppercase tracking-widest mb-1">예상 영향 금액</p>
+                                        <p className="text-xl font-black text-white">계산한 예상 금액: <span className="text-blue-500">{editImpact * editLikelihood}</span></p>
                                     </div>
                                 </div>
                                 <div className={`px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest ${editImpact >= 8 && editLikelihood >= 8 ? 'bg-rose-600 text-white shadow-xl shadow-rose-900/40 border border-rose-500' : 'bg-slate-800 text-slate-500 border border-white/5'}`}>
-                                    {editImpact >= 8 && editLikelihood >= 8 ? 'Critical Zone' : 'Standard Assessment'}
+                                    {editImpact >= 8 && editLikelihood >= 8 ? "우선 감사 구간" : '기본 평가'}
                                 </div>
                             </div>
                         </div>
@@ -638,7 +583,7 @@ export default function RiskHeatmap() {
                                     onClick={handleApplyToPlan}
                                     className="px-8 py-5 bg-blue-600 hover:bg-blue-500 text-white rounded-[20px] font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-blue-900/40 flex items-center gap-3 active:scale-95"
                                 >
-                                    <Target size={18} /> 감사 로드맵에 반영
+                                    <Target size={18} />  감사 계획에 추가
                                 </button>
                             </div>
                             <div className="flex gap-4">
@@ -646,13 +591,14 @@ export default function RiskHeatmap() {
                                     onClick={() => setSelectedEntity(null)}
                                     className="px-10 py-5 text-slate-600 hover:text-white rounded-[20px] font-black text-xs uppercase tracking-widest transition-all"
                                 >
-                                    Discard Changes
+                                    
+                                    변경 취소
                                 </button>
                                 <button
                                     onClick={handleUpdateScores}
                                     className="px-12 py-5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-[20px] font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-emerald-900/40 flex items-center gap-3 active:scale-95"
                                 >
-                                    <Save size={18} /> 평가 결과 확정
+                                    <Save size={18} />  평가 결과 저장
                                 </button>
                             </div>
                         </div>
@@ -670,8 +616,8 @@ export default function RiskHeatmap() {
                                     <Building2 size={24} />
                                 </div>
                                 <div>
-                                    <h3 className="text-2xl font-black text-white tracking-tight italic uppercase">대상(Entity) 신규 등록</h3>
-                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Audit Universe Entry Initialization</p>
+                                    <h3 className="text-2xl font-black text-white tracking-tight italic uppercase">감사 대상 추가</h3>
+                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">점검할 부서나 업무를 등록합니다.</p>
                                 </div>
                             </div>
                             <button onClick={() => setIsAddModalOpen(false)} className="p-3 hover:bg-white/10 rounded-full transition-colors">
@@ -681,31 +627,31 @@ export default function RiskHeatmap() {
 
                         <div className="p-10 space-y-8">
                             <div className="space-y-3">
-                                <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">Entity / Object Name</label>
+                                <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">부서·업무 이름</label>
                                 <input
                                     type="text"
                                     value={newEntityName}
                                     onChange={(e) => setNewEntityName(e.target.value)}
-                                    placeholder="부서, 팀 또는 분석 대상 프로세스명을 입력하세요..."
+                                    placeholder="확인할 부서, 팀 또는 업무의 이름을 적어 주세요."
                                     className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-5 text-[15px] font-bold text-white outline-none focus:ring-4 ring-blue-500/10 transition-all placeholder:text-slate-700"
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="space-y-3">
-                                    <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">Category</label>
+                                    <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">업무 영역</label>
                                     <select
                                         value={newCategory}
                                         onChange={(e) => setNewCategory(e.target.value)}
                                         className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-5 text-[15px] font-bold text-white outline-none focus:ring-4 ring-blue-500/10 transition-all appearance-none"
                                     >
-                                        <option value="Department" className="bg-slate-900">Department / 부서</option>
-                                        <option value="Subsidiary" className="bg-slate-900">Subsidiary / 법인</option>
-                                        <option value="Process" className="bg-slate-900">Process / 프로세스</option>
-                                        <option value="IT System" className="bg-slate-900">IT System / 인프라</option>
+                                        <option value="Department" className="bg-slate-900">부서</option>
+                                        <option value="Subsidiary" className="bg-slate-900">법인</option>
+                                        <option value="Process" className="bg-slate-900">업무 절차</option>
+                                        <option value="IT System" className="bg-slate-900">IT 시스템</option>
                                     </select>
                                 </div>
                                 <div className="space-y-3">
-                                    <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">Baseline Year</label>
+                                    <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block pl-1">기준 연도</label>
                                     <select
                                         value={newLastAudit}
                                         onChange={(e) => setNewLastAudit(e.target.value)}
@@ -713,7 +659,7 @@ export default function RiskHeatmap() {
                                     >
                                         <option value="" disabled className="bg-slate-900">연도 선택</option>
                                         {Array.from({ length: 7 }, (_, i) => 2026 - i).map(year => (
-                                            <option key={year} value={year} className="bg-slate-900">{year} FISCAL YEAR</option>
+                                            <option key={year} value={year} className="bg-slate-900">{year}  회계연도</option>
                                         ))}
                                     </select>
                                 </div>
@@ -725,13 +671,15 @@ export default function RiskHeatmap() {
                                 onClick={() => setIsAddModalOpen(false)}
                                 className="px-10 py-5 text-slate-600 hover:text-white rounded-2xl font-black text-[11px] uppercase tracking-widest transition-all"
                             >
-                                Cancel Initialization
+                                
+                                취소
                             </button>
                             <button
                                 onClick={handleAddEntity}
                                 className="px-12 py-5 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl font-black text-[11px] uppercase tracking-widest shadow-xl shadow-blue-900/40 active:scale-95"
                             >
-                                Initialize Object
+                                
+                                감사 대상 저장
                             </button>
                         </div>
                     </div>
@@ -748,8 +696,8 @@ export default function RiskHeatmap() {
                                     <BrainCircuit size={40} />
                                 </div>
                                 <div>
-                                    <h3 className="text-3xl font-black text-white tracking-tighter uppercase italic">차년도 감사 우선순위 리포트</h3>
-                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] mt-2">Strategic Audit Priority Vector Analysis</p>
+                                    <h3 className="text-3xl font-black text-white tracking-tighter uppercase italic">다음 연도 감사 우선순위</h3>
+                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] mt-2">등록한 위험 평가를 바탕으로 감사 순서를 정리합니다.</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-4">
@@ -769,7 +717,7 @@ export default function RiskHeatmap() {
                         <div className="flex-1 overflow-y-auto p-12 custom-scrollbar bg-black/20 relative">
                             {/* Watermark */}
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.02] select-none rotate-[-30deg]">
-                                <span className="text-[120px] font-black text-white whitespace-nowrap">CONFIDENTIAL • AUDITFLOW</span>
+                                <span className="text-[120px] font-black text-white whitespace-nowrap">대외비 · AuditFlow</span>
                             </div>
 
                             {isGeneratingPriority ? (
@@ -779,8 +727,8 @@ export default function RiskHeatmap() {
                                         <BrainCircuit size={40} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-blue-500 animate-pulse" />
                                     </div>
                                     <div className="text-center space-y-3">
-                                        <p className="text-2xl font-black text-white tracking-tight uppercase italic">Advanced Strategy Synthesis...</p>
-                                        <p className="text-[10px] text-slate-600 font-black uppercase tracking-[0.3em] font-mono">Simulating Risk Factors & Conflict Scenarios</p>
+                                        <p className="text-2xl font-black text-white tracking-tight uppercase italic">감사 우선순위를 정리하고 있습니다.</p>
+                                        <p className="text-[10px] text-slate-600 font-black uppercase tracking-[0.3em] font-mono">위험 요인과 점검할 내용을 살펴보고 있습니다.</p>
                                     </div>
                                 </div>
                             ) : (
@@ -794,7 +742,7 @@ export default function RiskHeatmap() {
                                             [&>p]:text-slate-400 [&>p]:text-lg [&>p]:leading-loose
                                             [&>ul]:list-none [&>ul]:space-y-3 [&>li]:flex [&>li]:items-start [&>li]:before:content-['•'] [&>li]:before:mr-4 [&>li]:before:text-blue-500 [&>li]:before:font-black">
                                             <ReactMarkdown>
-                                                {priorityReport || "생성된 리포트가 없습니다."}
+                                                {priorityReport || "아직 만든 보고서가 없습니다."}
                                             </ReactMarkdown>
                                         </div>
                                     </div>
@@ -805,20 +753,21 @@ export default function RiskHeatmap() {
                         <div className={`p-10 bg-[#0B1221] border-t border-white/10 flex justify-between items-center ${isMaximized ? 'rounded-none' : 'rounded-b-[48px]'}`}>
                             <div className="flex items-center gap-3">
                                 <div className="w-3 h-3 bg-emerald-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
-                                <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Analysis Identity Verified</span>
+                                <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">분석 자료 확인</span>
                             </div>
                             <div className="flex gap-4">
                                 <button
                                     onClick={() => setIsPriorityModalOpen(false)}
                                     className="px-10 py-5 bg-white/5 hover:bg-white/10 text-slate-500 hover:text-white rounded-[20px] font-black text-xs uppercase tracking-widest transition-all"
                                 >
-                                    리뷰 종료
+                                    
+                                    검토 마치기
                                 </button>
                                 <button
                                     onClick={() => window.print()}
                                     className="px-12 py-5 bg-white text-slate-950 hover:bg-slate-200 rounded-[20px] font-black text-xs uppercase tracking-widest transition-all shadow-2xl flex items-center gap-3 active:scale-95"
                                 >
-                                    <Printer size={18} /> 정식 보고서 발행
+                                    <Printer size={18} />  보고서 만들기
                                 </button>
                             </div>
                         </div>

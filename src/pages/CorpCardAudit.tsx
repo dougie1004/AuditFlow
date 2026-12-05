@@ -48,7 +48,7 @@ export default function CorpCardAudit() {
 
     // Chat State
     const [chatMessages, setChatMessages] = useState<{ role: "bot" | "user", content: string }[]>([
-        { role: "bot", content: "선택된 거래 내역에 대해 분석을 요청하거나 질문해주세요." }
+        { role: "bot", content: "선택한 거래에서 궁금한 내용을 질문해 주세요." }
     ]);
     const [chatInput, setChatInput] = useState("");
     const [isChatLoading, setIsChatLoading] = useState(false);
@@ -65,12 +65,9 @@ export default function CorpCardAudit() {
         const init = async () => {
             try {
                 // 실제 데이터 로딩 (Mock 예시)
-                const [txs, key] = await Promise.all([
-                    safeInvoke("get_card_transactions") as Promise<CardTransaction[]>,
-                    safeInvoke("get_google_maps_key") as Promise<string>
-                ]);
+                const txs = await safeInvoke("get_card_transactions") as CardTransaction[];
                 setTransactions(txs);
-                loadGoogleMaps(key);
+                loadGoogleMaps();
             } catch (err) {
                 console.error(err);
             }
@@ -78,16 +75,9 @@ export default function CorpCardAudit() {
         init();
     }, []);
 
-    const loadGoogleMaps = (key: string) => {
-        if (window.google && window.google.maps) { initMap(); return; }
-        if (document.querySelector('script[src*="maps.googleapis.com"]')) { initMap(); return; }
-
-        const script = document.createElement("script");
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&callback=initMap`;
-        script.async = true;
-        script.defer = true;
-        window.initMap = initMap;
-        document.head.appendChild(script);
+    const loadGoogleMaps = () => {
+        // The old bridge exposed the Gemini credential. Use only an already configured map.
+        if (window.google && window.google.maps) initMap();
     };
 
     const initMap = () => {
@@ -196,7 +186,7 @@ export default function CorpCardAudit() {
         // [핵심 해결 2] 좌표 유효성 검사
         if (!lat || !lng || (lat === 0 && lng === 0) || isNaN(lat)) {
             console.warn("유효하지 않은 좌표입니다:", tx.vendor_name);
-            alert("이 건은 위치 정보가 없습니다.");
+            alert("이 거래에는 위치 정보가 없습니다.");
             return;
         }
 
@@ -293,7 +283,7 @@ export default function CorpCardAudit() {
             const res: string = await safeInvoke("ask_ai_assistant", { message: prompt });
             setChatMessages(prev => [...prev, { role: "bot", content: res }]);
         } catch (err) {
-            setChatMessages(prev => [...prev, { role: "bot", content: "분석 중 오류가 발생했습니다." }]);
+            setChatMessages(prev => [...prev, { role: "bot", content: "분석을 마치지 못했습니다. 잠시 후 다시 시도해 주세요." }]);
         } finally {
             setIsChatLoading(false);
         }
@@ -307,12 +297,12 @@ export default function CorpCardAudit() {
                 <div className="sticky top-0 z-30 p-6 bg-[#0B1221]/80 backdrop-blur border-b border-white/5 flex justify-between items-center shadow-xl">
                     <div className="flex gap-2">
                         <div className="bg-slate-900/90 rounded-lg p-1 flex ring-1 ring-white/10">
-                            <button onClick={() => setActiveTab("map")} className={`px-4 py-2 rounded-md text-xs font-bold transition-all ${activeTab === 'map' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}>LOCATION</button>
-                            <button onClick={() => setActiveTab("stats")} className={`px-4 py-2 rounded-md text-xs font-bold transition-all ${activeTab === 'stats' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}>ANALYTICS</button>
+                            <button onClick={() => setActiveTab("map")} className={`px-4 py-2 rounded-md text-xs font-bold transition-all ${activeTab === 'map' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}>사용 장소</button>
+                            <button onClick={() => setActiveTab("stats")} className={`px-4 py-2 rounded-md text-xs font-bold transition-all ${activeTab === 'stats' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}>사용 내역 분석</button>
                         </div>
                         {selectedTx && (
                             <button onClick={resetMap} className="bg-slate-900/90 text-slate-300 hover:text-white px-3 rounded-lg ring-1 ring-white/10 flex items-center gap-1 text-xs font-bold transition-all">
-                                <RotateCcw size={12} /> Reset Focus
+                                <RotateCcw size={12} />  전체 거래 보기
                             </button>
                         )}
                     </div>
@@ -358,7 +348,7 @@ export default function CorpCardAudit() {
                                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-full anim-slide-up">
                                         <div className="bg-slate-900/80 p-6 rounded-2xl ring-1 ring-white/10 flex flex-col">
                                             <h3 className="text-sm font-black text-slate-200 mb-6 uppercase tracking-tight flex items-center gap-2">
-                                                <TrendingUp size={16} className="text-blue-500" /> 부서별 이상징후 감지 건수
+                                                <TrendingUp size={16} className="text-blue-500" />  부서별 확인이 필요한 거래
                                             </h3>
                                             <div className="flex-1 h-[250px]">
                                                 <ResponsiveContainer width="100%" height="100%">
@@ -380,7 +370,7 @@ export default function CorpCardAudit() {
                                             </div>
                                         </div>
                                         <div className="bg-slate-900/80 p-6 rounded-2xl ring-1 ring-white/10">
-                                            <h3 className="text-sm font-black text-slate-200 mb-6 uppercase tracking-tight">리스크 비중</h3>
+                                            <h3 className="text-sm font-black text-slate-200 mb-6 uppercase tracking-tight">확인할 거래의 비중</h3>
                                             <div className="h-64">
                                                 <ResponsiveContainer width="100%" height="100%">
                                                     <PieChart>
@@ -419,8 +409,8 @@ export default function CorpCardAudit() {
                                                     </div>
                                                 </div>
                                                 <div className="text-right">
-                                                    <div className="text-xs font-black text-red-400">{u.score.toLocaleString()} RISK</div>
-                                                    <div className="text-[10px] text-slate-500">{u.count}건 탐지</div>
+                                                    <div className="text-xs font-black text-red-400">{u.score.toLocaleString()}  위험 수준</div>
+                                                    <div className="text-[10px] text-slate-500">{u.count}건 확인 필요</div>
                                                 </div>
                                             </div>
                                         ))}
@@ -432,24 +422,22 @@ export default function CorpCardAudit() {
                                         <div className="bg-gradient-to-br from-blue-900/40 to-indigo-900/40 p-8 rounded-3xl ring-1 ring-white/10 border border-blue-500/20">
                                             <div className="flex items-center gap-3 mb-6">
                                                 <Brain className="text-blue-400" size={24} />
-                                                <h3 className="text-lg font-black text-white tracking-tight uppercase">AI 정밀 감사 총평</h3>
+                                                <h3 className="text-lg font-black text-white tracking-tight uppercase">카드 사용 내역 요약</h3>
                                             </div>
                                             <p className="text-sm text-slate-300 leading-relaxed mb-8">
-                                                이번 감사 기간 동안 총 {transactions.length}건의 거래를 AI가 전수 조사했습니다.
-                                                그 중 <span className="text-red-400 font-bold">집근처/심야</span> 등 고위험군이 다수 식별되었습니다.
-                                                전반적으로 특정 부서의 주말/심야 결제 비중이 높게 나타나고 있으니 이에 대한 추가 소명 확인이 필요합니다.
+                                                이번 감사 기간 동안 총 {transactions.length}건의 거래를 AI로 살펴봤습니다. 이 중 <span className="text-red-400 font-bold">자택 인근·심야 사용</span>  등의 거래는 업무 목적과 승인 근거를 추가로 확인해 주세요.
                                             </p>
                                             <div className="grid grid-cols-3 gap-4">
                                                 <div className="bg-slate-950/50 p-4 rounded-2xl border border-white/5">
-                                                    <div className="text-[10px] text-slate-500 font-black uppercase mb-1">Total Examined</div>
+                                                    <div className="text-[10px] text-slate-500 font-black uppercase mb-1">점검한 거래</div>
                                                     <div className="text-xl font-black text-white">{transactions.length}</div>
                                                 </div>
                                                 <div className="bg-slate-950/50 p-4 rounded-2xl border border-white/5">
-                                                    <div className="text-[10px] text-slate-500 font-black uppercase mb-1">Risk Found</div>
+                                                    <div className="text-[10px] text-slate-500 font-black uppercase mb-1">확인할 거래</div>
                                                     <div className="text-xl font-black text-red-500">{transactions.filter(t => t.risk_score >= 80).length}</div>
                                                 </div>
                                                 <div className="bg-slate-950/50 p-4 rounded-2xl border border-white/5">
-                                                    <div className="text-[10px] text-slate-500 font-black uppercase mb-1">Compliance Rate</div>
+                                                    <div className="text-[10px] text-slate-500 font-black uppercase mb-1">점검 기준에 해당하지 않은 비율</div>
                                                     <div className="text-xl font-black text-emerald-500">92%</div>
                                                 </div>
                                             </div>
@@ -471,7 +459,7 @@ export default function CorpCardAudit() {
                         <input
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Search..."
+                            placeholder="거래 검색"
                             className="w-full bg-slate-900 border border-slate-700 rounded-lg py-3 pl-10 text-xs text-white focus:border-blue-500 transition-all"
                         />
                     </div>
@@ -497,7 +485,7 @@ export default function CorpCardAudit() {
                                 </div>
                                 <div className="flex justify-between items-center text-[10px] text-slate-500">
                                     <span>{tx.emp_name} | {tx.dept_name}</span>
-                                    {tx.risk_score >= 80 && <span className="text-red-400 font-bold">RISK {tx.risk_score}</span>}
+                                    {tx.risk_score >= 80 && <span className="text-red-400 font-bold">위험 수준 {tx.risk_score}</span>}
                                 </div>
                             </div>
                             <ChevronRight size={14} className={`self-center transition-all ${selectedTx?.id === tx.id ? 'text-blue-500 translate-x-1' : 'text-slate-700'}`} />
@@ -509,7 +497,7 @@ export default function CorpCardAudit() {
                 <div className="h-[300px] border-t border-slate-800 bg-slate-900 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)] z-30">
                     <div className="flex items-center px-4 py-3 border-b border-slate-800/50 bg-slate-900">
                         <div className="w-2 h-2 rounded-full bg-green-500 mr-2 animate-pulse"></div>
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">AI Audit Assistant</span>
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">AI에게 질문</span>
                     </div>
 
                     <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar bg-[#0B1221]">
@@ -527,7 +515,7 @@ export default function CorpCardAudit() {
                             <div className="flex justify-start">
                                 <div className="bg-slate-800/50 px-3 py-2 rounded-xl flex items-center gap-2 border border-slate-700/50">
                                     <Loader2 className="animate-spin text-blue-400" size={12} />
-                                    <span className="text-[10px] text-slate-500">분석 중...</span>
+                                    <span className="text-[10px] text-slate-500">분석하고 있습니다.</span>
                                 </div>
                             </div>
                         )}
@@ -540,7 +528,7 @@ export default function CorpCardAudit() {
                                 value={chatInput}
                                 onChange={e => setChatInput(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && handleSendMessage()}
-                                placeholder="이상 징후에 대해 물어보세요..."
+                                placeholder="이 거래에서 확인할 내용을 질문해 주세요."
                                 className="w-full bg-slate-950 border border-slate-800 rounded-lg py-3 pl-3 pr-10 text-xs text-white outline-none focus:border-blue-500 focus:bg-slate-900 transition-all"
                             />
                             <button
@@ -578,7 +566,7 @@ function useDerivedStats(transactions: CardTransaction[]) {
         });
         const data = Object.entries(counts).map(([name, count]) => ({ name, count }))
             .sort((a, b) => b.count - a.count).slice(0, 5);
-        return data.length > 0 ? data : [{ name: "데이터 없음", count: 0 }];
+        return data.length > 0 ? data : [{ name: "자료 없음", count: 0 }];
     }, [transactions]);
 
     const userStats = useMemo(() => {
@@ -644,7 +632,7 @@ function DraggableCard({ selectedTx, onClose }: { selectedTx: CardTransaction, o
                     <div className="bg-slate-950/50 rounded-lg p-3 border border-white/5 mb-4">
                         <div className="flex items-center gap-2 mb-1.5">
                             <AlertTriangle size={12} className={selectedTx.risk_score >= 80 ? "text-red-400" : "text-blue-400"} />
-                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Analysis Reason</span>
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">확인이 필요한 이유</span>
                         </div>
                         <p className="text-xs text-slate-300 leading-relaxed font-medium">
                             {selectedTx.risk_reason}
@@ -654,11 +642,12 @@ function DraggableCard({ selectedTx, onClose }: { selectedTx: CardTransaction, o
                     <div className="flex justify-between items-end pt-2 border-t border-white/5">
                         <div className="min-w-0 flex-1">
                             <div className="text-[10px] font-bold text-slate-500 uppercase truncate">{selectedTx.emp_name} ({selectedTx.dept_name})</div>
-                            <div className="text-xl font-black text-white tracking-tight truncate">{selectedTx.amount.toLocaleString()}<span className="text-xs font-medium ml-0.5 text-slate-500">KRW</span></div>
+                            <div className="text-xl font-black text-white tracking-tight truncate">{selectedTx.amount.toLocaleString()}<span className="text-xs font-medium ml-0.5 text-slate-500">원</span></div>
                         </div>
                         <div className="text-right flex-shrink-0 ml-2">
                             <span className={`text-xs font-black px-2 py-1 rounded-md ${selectedTx.risk_score >= 80 ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'}`}>
-                                Score {selectedTx.risk_score}
+                                
+                                점수 {selectedTx.risk_score}
                             </span>
                         </div>
                     </div>

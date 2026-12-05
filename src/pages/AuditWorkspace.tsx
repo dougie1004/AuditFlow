@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { riskLabel, plainAuditText, statusLabel, categoryLabel } from '../lib/audit-language';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { safeInvoke } from "../lib/tauri-bridge";
@@ -14,6 +15,21 @@ import { useAudit } from '../context/AuditContext';
 import { AuditSession, ReviewItem } from '../types';
 import FinancialTrendPanel from '../components/workspace/FinancialTrendPanel';
 
+function describeRegisteredFile(obj: any): { name: string; detail: string } {
+    try {
+        const fields = JSON.parse(obj.extracted_fields || '{}');
+        const name = typeof fields.file_name === 'string' ? fields.file_name : `자료 번호: ${obj.id}`;
+        const lines: string[] = [];
+        if (typeof fields.row_count === 'number') lines.push(`자료 행 수: ${fields.row_count.toLocaleString()}행`);
+        for (const key of ['description', 'text', 'content']) {
+            if (typeof fields[key] === 'string' && fields[key].trim()) lines.push(plainAuditText(fields[key]));
+        }
+        return { name, detail: lines.join('\n') || '자료를 등록했습니다. 검토할 내용은 원본 자료에서 확인해 주세요.' };
+    } catch {
+        return { name: `자료 번호: ${obj.id}`, detail: plainAuditText(obj.extracted_fields || '표시할 내용이 없습니다.') };
+    }
+}
+
 export default function AuditWorkspace() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
@@ -23,6 +39,7 @@ export default function AuditWorkspace() {
     const { activeTab, role, currentSessionId } = state.workspaceState;
 
     const [projects, setProjects] = useState<any[]>([]);
+    const refreshVersion = useRef(0);
     const [auditObjects, setAuditObjects] = useState<any[]>([]);
     const [relationCandidates, setRelationCandidates] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -60,10 +77,13 @@ export default function AuditWorkspace() {
     }, [id, setActiveProject]);
 
     useEffect(() => {
+        setAuditObjects([]); setRelationCandidates([]); setStructuralInsights([]); setReviewQueue([]); setSessions([]);
         refreshAllData();
+        return () => { refreshVersion.current++; };
     }, [id, activeProject]);
 
     const refreshAllData = () => {
+        const version = ++refreshVersion.current;
         setIsLoading(true);
         const fetchContext = activeProject || null;
 
@@ -71,10 +91,11 @@ export default function AuditWorkspace() {
             safeInvoke("get_audit_objects", { projectId: fetchContext }),
             safeInvoke("get_relation_candidates", { projectId: fetchContext }),
             safeInvoke("get_audit_sessions", { projectId: fetchContext }),
-            safeInvoke("get_risk_summary", {}),
-            safeInvoke("get_strategic_deviations", {})
+            fetchContext ? Promise.resolve({ items: [] }) : safeInvoke("get_risk_summary", {}),
+            fetchContext ? Promise.resolve([]) : safeInvoke("get_strategic_deviations", {})
         ]).then(([objs, candidates, sess, riskData, structuralData]: [any, any, any, any, any]) => {
-            setAuditObjects(objs);
+            if (version !== refreshVersion.current) return;
+            setAuditObjects(objs || []);
             setStructuralInsights(structuralData || []);
             setSessions(sess);
 
@@ -123,7 +144,7 @@ export default function AuditWorkspace() {
                     console.log("No session found for project, auto-creating...");
                     safeInvoke("create_audit_session", {
                         projectId: activeProject,
-                        name: "Default Audit Session",
+                        name: "기본 검토",
                         periodStart: "2026-01-01",
                         periodEnd: "2026-12-31",
                         includedObjectTypes: "ALL"
@@ -139,6 +160,7 @@ export default function AuditWorkspace() {
             }
             setIsLoading(false);
         }).catch(err => {
+            if (version !== refreshVersion.current) return;
             console.error(err);
             setIsLoading(false);
         });
@@ -164,6 +186,7 @@ export default function AuditWorkspace() {
     };
 
     const fetchStructuralInsights = () => {
+        if (activeProject) { setStructuralInsights([]); return; }
         setIsLoading(true);
         safeInvoke("get_strategic_deviations", {}).then((res: any) => {
             setStructuralInsights(res || []);
@@ -172,15 +195,18 @@ export default function AuditWorkspace() {
     };
 
     useEffect(() => {
+        let cancelled = false;
+        setReviewQueue([]);
         if (currentSessionId) {
             safeInvoke("get_review_queue", { sessionId: currentSessionId }).then((res: any) => {
-                setReviewQueue(res);
-            });
+                if (!cancelled) setReviewQueue(res);
+            }).catch(console.error);
         }
+        return () => { cancelled = true; };
     }, [currentSessionId]);
 
     const handleCreateSession = () => {
-        const name = prompt("Enter Session Name (e.g., 2026 Q1 Expense Audit)");
+        const name = prompt("검토 이름을 입력해 주세요. 예: 2026년 1분기 경비 검토");
         if (!name || !activeProject) return;
 
         safeInvoke("create_audit_session", {
@@ -197,13 +223,13 @@ export default function AuditWorkspace() {
 
     const handlePromoteToReview = (signalId: string) => {
         if (!currentSessionId) {
-            alert("활성화된 감사 세션이 없습니다. 세션을 먼저 시작해주세요.");
+            alert("진행 중인 검토가 없습니다. 먼저 검토를 시작해 주세요.");
             return;
         }
 
         safeInvoke("promote_risk_v2", { sessionId: currentSessionId, signalId: signalId })
             .then(() => {
-                alert("이슈가 검토 대기열(Queue)로 등록되었습니다.");
+                alert("검토 목록에 추가했습니다.");
                 if (activeProject) {
                     Promise.all([
                         safeInvoke("get_risk_summary", {}),
@@ -222,7 +248,7 @@ export default function AuditWorkspace() {
                     });
                 }
             })
-            .catch((err: any) => alert("등록 실패: " + err));
+            .catch((err: any) => alert("등록하지 못했습니다: " + err));
     };
 
     const handleUpdateStatus = (itemId: string, status: 'CONFIRMED' | 'ESCALATED' | 'DEFERRED' | 'DISMISSED') => {
@@ -238,7 +264,7 @@ export default function AuditWorkspace() {
         // For SEALED, we auto-generate the note to speed up workflow
         const note = status === 'SEALED'
             ? "Final Approval Granted. Sealed by Reviewer."
-            : prompt("Reviewer Final Decision Note (ESCALATION RESOLUTION):");
+            : prompt("검토 결과와 판단 근거를 적어 주세요.");
 
         if (!note) return;
 
@@ -255,10 +281,10 @@ export default function AuditWorkspace() {
 
     const handleAcknowledgeReport = () => {
         if (!currentSessionId) return;
-        const name = prompt("Enter Reviewer Name for Digital Signature:");
+        const name = prompt("보고서를 최종 승인할 검토 책임자의 이름을 입력해 주세요.");
         if (!name) return;
         safeInvoke("acknowledge_session_report", { sessionId: currentSessionId, reviewerName: name }).then(() => {
-            alert("보고서가 성공적으로 승인 및 서명되었습니다.");
+            alert("보고서를 승인하고 승인 기록을 저장했습니다.");
             safeInvoke("get_audit_sessions", { projectId: activeProject }).then((sess: any) => setSessions(sess));
         });
     };
@@ -267,7 +293,7 @@ export default function AuditWorkspace() {
         if (!currentSessionId) return;
         safeInvoke("close_audit_session", { sessionId: currentSessionId })
             .then(() => {
-                alert("세션이 성공적으로 성공 처리(CLOSED)되었습니다.");
+                alert("검토를 마쳤습니다.");
                 // Refresh sessions
                 safeInvoke("get_audit_sessions", { projectId: activeProject }).then((sess: any) => setSessions(sess));
             })
@@ -284,7 +310,7 @@ export default function AuditWorkspace() {
             <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start mb-12 gap-8">
                 <div className="space-y-4">
                     <div className="flex items-center gap-3">
-                        <h1 className="text-3xl font-black text-white tracking-tight italic uppercase">감사 실행 워크스페이스</h1>
+                        <h1 className="text-3xl font-black text-white tracking-tight italic uppercase">자료 검토</h1>
                         {currentSession?.status === 'CLOSED' && (
                             <span className="bg-slate-800 text-slate-400 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-white/5 flex items-center gap-2">
                                 <Lock size={12} /> 감사 종료
@@ -292,7 +318,7 @@ export default function AuditWorkspace() {
                         )}
                         {currentSession?.reviewer_ack && (
                             <span className="bg-emerald-500/20 text-emerald-400 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-emerald-500/30 flex items-center gap-2 animate-pulse">
-                                <ShieldCheck size={12} /> 최종 승인 및 봉인 (Sealed)
+                                <ShieldCheck size={12} />  최종 승인 완료
                             </span>
                         )}
                     </div>
@@ -304,7 +330,7 @@ export default function AuditWorkspace() {
                                 onChange={(e) => setActiveProject(e.target.value || null)}
                                 className="appearance-none bg-slate-900/80 border border-white/10 text-white font-black text-xs py-3 px-6 pr-12 rounded-2xl outline-none focus:ring-4 focus:ring-blue-500/20 w-80 shadow-2xl transition-all cursor:pointer hover:border-blue-500/30 font-mono"
                             >
-                                <option value="" className="font-bold text-emerald-400">❖ 전사 통합 감사 (Company Wide)</option>
+                                <option value="" className="font-bold text-emerald-400">전체 프로젝트</option>
                                 <option value="" disabled>──────────────────────────</option>
                                 {projects.map(p => (
                                     <option key={p.id} value={p.id}>{p.id} - {p.title}</option>
@@ -317,14 +343,15 @@ export default function AuditWorkspace() {
                             <div className="flex items-center gap-3 px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl group relative cursor-help">
                                 <ShieldCheck size={16} className="text-emerald-500 animate-pulse" />
                                 <div className="flex flex-col">
-                                    <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest leading-none">Privacy Shield</span>
-                                    <span className="text-[8px] font-bold text-emerald-600 uppercase tracking-tighter">B2B Compliance ON</span>
+                                    <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest leading-none">개인정보 보호</span>
+                                    <span className="text-[8px] font-bold text-emerald-600 uppercase tracking-tighter">개인정보 처리 안내</span>
                                 </div>
                                 <div className="absolute top-full right-0 mt-3 hidden group-hover:block z-50">
                                     <div className="bg-slate-900 border border-emerald-500/30 p-4 rounded-2xl shadow-2xl w-64">
-                                        <p className="text-[11px] font-black text-emerald-500 uppercase tracking-widest mb-2">Data Privacy Policy</p>
+                                        <p className="text-[11px] font-black text-emerald-500 uppercase tracking-widest mb-2">개인정보 처리 안내</p>
                                         <p className="text-[10px] text-slate-300 leading-relaxed">
-                                            개인정보보호법 및 내부 통제 규정에 따라 성명, 연락처, 계좌번호 등 민감 정보가 실시간 비식별(Masking) 처리되고 있습니다. 분석 데이터는 익명화되어 보안 서버에 저장됩니다.
+                                            
+                                            AI 분석을 요청하기 전에 이름, 연락처, 계좌번호 등 개인정보가 가려졌는지 확인해 주세요.
                                         </p>
                                     </div>
                                 </div>
@@ -342,13 +369,15 @@ export default function AuditWorkspace() {
                                 onClick={() => setWorkspaceState({ role: 'Auditor' })}
                                 className={`px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${role === 'Auditor' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/40' : 'text-slate-500 hover:text-white'}`}
                             >
-                                감사인 (Auditor)
+                                
+                                감사 담당자
                             </button>
                             <button
                                 onClick={() => setWorkspaceState({ role: 'Reviewer' })}
                                 className={`px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${role === 'Reviewer' ? 'bg-rose-600 text-white shadow-lg shadow-rose-900/40' : 'text-slate-500 hover:text-white'}`}
                             >
-                                검토 책임자 (Reviewer)
+                                
+                                검토 책임자
                             </button>
                         </div>
 
@@ -357,13 +386,13 @@ export default function AuditWorkspace() {
                                 onClick={() => setWorkspaceState({ activeTab: 'explorer' })}
                                 className={`px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'explorer' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/40' : 'text-slate-500 hover:text-white'}`}
                             >
-                                <Zap size={14} /> 증거 저장소 (Repository)
+                                <Zap size={14} />  등록한 자료
                             </button>
                             <button
                                 onClick={() => setWorkspaceState({ activeTab: 'queue' })}
                                 className={`px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'queue' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-900/40' : 'text-slate-500 hover:text-white'}`}
                             >
-                                <ClipboardList size={14} /> {currentSession?.status === 'CLOSED' ? '감사 결과 보고서' : (role === 'Reviewer' ? '이슈 최종 승인' : '이슈 검토 목록')}
+                                <ClipboardList size={14} /> {currentSession?.status === 'CLOSED' ? '감사 결과 보고서' : (role === 'Reviewer' ? "항목 최종 승인" : "검토 목록")}
                                 {reviewQueue.filter(i => i.status === 'PENDING').length > 0 && (
                                     <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
                                 )}
@@ -374,11 +403,12 @@ export default function AuditWorkspace() {
 
                 <div className="bg-slate-900/50 border border-white/5 rounded-3xl p-6 flex flex-col gap-4 w-full md:w-auto min-w-[320px]">
                     <div className="flex justify-between items-center">
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">활성 감사 세션 (Active Session)</p>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">진행 중인 검토</p>
                         <div className="flex gap-4">
                             {currentSession?.status === 'OPEN' && (
                                 <button onClick={handleCloseSession} className="text-emerald-500 hover:text-emerald-400 text-[10px] font-black uppercase tracking-widest">
-                                    세션 종료 (Close)
+                                    
+                                    검토 마치기
                                 </button>
                             )}
                             <button onClick={handleCreateSession} className="text-blue-400 hover:text-blue-300 transition-colors">
@@ -394,7 +424,7 @@ export default function AuditWorkspace() {
                             }}
                             className="appearance-none bg-black/40 border border-white/5 text-slate-200 font-bold text-sm py-3 px-4 pr-10 rounded-xl outline-none w-full cursor-pointer hover:bg-black/60 transition-all font-mono"
                         >
-                            <option value="" disabled>진행 중인 세션 없음</option>
+                            <option value="" disabled>진행 중인 검토가 없습니다.</option>
                             {sessions.map(s => (
                                 <option key={s.id} value={s.id}>{s.status === 'CLOSED' ? "🔒" : "🔓"} {s.name}</option>
                             ))}
@@ -414,7 +444,7 @@ export default function AuditWorkspace() {
                 {isLoading ? (
                     <div className="flex flex-col items-center justify-center py-32 space-y-4 opacity-50">
                         <Loader2 className="animate-spin text-blue-500" size={48} />
-                        <p className="text-xs font-black uppercase tracking-[0.3em]">Synching Knowledge Hub...</p>
+                        <p className="text-xs font-black uppercase tracking-[0.3em]">자료를 불러오고 있습니다.</p>
                     </div>
                 ) : (
                     activeTab === 'explorer' ? (
@@ -423,7 +453,7 @@ export default function AuditWorkspace() {
                             <div className="col-span-12 lg:col-span-5 space-y-6">
                                 <div className="flex items-center justify-between">
                                     <h3 className="text-xl font-black text-white italic uppercase flex items-center gap-3">
-                                        <Database className="text-blue-500" size={24} /> 수집된 감사 증거 저장소
+                                        <Database className="text-blue-500" size={24} />  등록한 자료
                                     </h3>
                                     <button onClick={() => navigate('/import')} className="bg-blue-600/10 border border-blue-500/20 text-blue-500 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-600/20 transition-all">
                                         + 자료 추가
@@ -433,7 +463,7 @@ export default function AuditWorkspace() {
                                 <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
                                     {auditObjects.length === 0 ? (
                                         <div className="bg-white/5 border border-white/5 rounded-[32px] p-12 text-center opacity-30">
-                                            <p className="text-xs font-black uppercase tracking-widest">수집된 증거가 없습니다.</p>
+                                            <p className="text-xs font-black uppercase tracking-widest">아직 등록한 자료가 없습니다.</p>
                                         </div>
                                     ) : (
                                         auditObjects.map((obj, i) => (
@@ -445,21 +475,21 @@ export default function AuditWorkspace() {
                                                         </div>
                                                         <div>
                                                             <p className="text-sm font-black text-white">
-                                                                {obj.object_type === 'POLICY' ? '감사 규정 (Policy)' :
-                                                                    obj.object_type === 'EMAIL' ? '이메일 (Email)' :
-                                                                        obj.object_type === 'LEDGER' ? '원장 (Ledger)' :
-                                                                            obj.object_type === 'COMMUNICATION' ? '커뮤니케이션 (Comm.)' :
-                                                                                obj.object_type}
+                                                                {obj.object_type === 'POLICY' ? "사내 규정" :
+                                                                    obj.object_type === 'EMAIL' ? "이메일" :
+                                                                        obj.object_type === 'LEDGER' ? "전표 원장" :
+                                                                            obj.object_type === 'COMMUNICATION' ? "대화 기록" :
+                                                                                categoryLabel(obj.object_type)}
                                                             </p>
-                                                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{obj.id}</p>
+                                                            <p className="mt-1 text-xs text-slate-400 break-all">{describeRegisteredFile(obj).name}</p>
                                                         </div>
                                                     </div>
                                                     <span className={`text-[9px] font-black px-2 py-1 rounded ${obj.status === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-white/5 text-slate-500'}`}>
-                                                        {obj.status === 'ACTIVE' ? '활성 (Active)' : '비활성'}
+                                                        {statusLabel(obj.status)}
                                                     </span>
                                                 </div>
                                                 <div className="bg-black/20 rounded-2xl p-4 font-mono text-[10px] text-slate-400 max-h-32 overflow-hidden relative">
-                                                    {obj.extracted_fields}
+                                                    {describeRegisteredFile(obj).detail}
                                                     <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[#1a1c2e]/50 to-transparent" />
                                                 </div>
                                             </div>
@@ -471,7 +501,7 @@ export default function AuditWorkspace() {
                             {/* Relation Candidates (Right) */}
                             <div className="col-span-12 lg:col-span-7 space-y-6">
                                 <h3 className="text-xl font-black text-white italic uppercase flex items-center gap-3">
-                                    <BrainCircuit className="text-emerald-500" size={24} /> AI 기반 이슈 분석 (Insights)
+                                    <BrainCircuit className="text-emerald-500" size={24} />  AI가 찾은 확인 사항
                                 </h3>
 
                                 <div className="space-y-8">
@@ -486,11 +516,11 @@ export default function AuditWorkspace() {
                                                     <BarChart3 className="text-amber-500" size={18} />
                                                 </div>
                                                 <div>
-                                                    <h4 className="text-[11px] font-black uppercase text-amber-500 tracking-[0.2em]">전략적 이상 징후 분석 (Strategic Deviations)</h4>
+                                                    <h4 className="text-[11px] font-black uppercase text-amber-500 tracking-[0.2em]">거래 구성의 변화</h4>
                                                     <p className="text-[9px] text-slate-500 font-bold uppercase tracking-widest mt-0.5 flex gap-2">
-                                                        <span>Statistical Signal (L1)</span>
+                                                        <span>변화 정도</span>
                                                         <span className="text-slate-700">|</span>
-                                                        <span>Audit Severity (L2)</span>
+                                                        <span>검토 우선순위</span>
                                                     </p>
                                                 </div>
                                             </div>
@@ -530,7 +560,7 @@ export default function AuditWorkspace() {
                                                                     </div>
                                                                     <div className="flex items-center gap-2">
                                                                         <div className="px-2 py-1 bg-white/5 rounded border border-white/5 text-[9px] font-mono text-slate-400">
-                                                                            ₩{(insight.total_volume / 1000000).toFixed(0)}M
+                                                                            ₩{(insight.total_volume / 1000000).toFixed(0)}백만원
                                                                         </div>
                                                                         <div className={`text-slate-500 transition-transform duration-200 ${isExpanded ? 'rotate-90 text-amber-500' : ''}`}>
                                                                             ▶
@@ -542,35 +572,27 @@ export default function AuditWorkspace() {
                                                             {/* Dual Metrics */}
                                                             <div className="pl-2 grid grid-cols-2 gap-4 border-t border-white/5 pt-3">
                                                                 <div>
-                                                                    <p className="text-[8px] font-black text-slate-600 uppercase tracking-widest mb-1">Statistical Signal</p>
+                                                                    <p className="text-[8px] font-black text-slate-600 uppercase tracking-widest mb-1">변화 정도</p>
                                                                     <div className="text-lg font-black text-slate-300">
                                                                         {(insight.statistical_signature * 100).toFixed(1)}%
                                                                     </div>
                                                                 </div>
                                                                 <div className="relative group/score">
-                                                                    <p className="text-[8px] font-black text-slate-600 uppercase tracking-widest mb-1">Audit Severity</p>
+                                                                    <p className="text-[8px] font-black text-slate-600 uppercase tracking-widest mb-1">검토 우선순위</p>
                                                                     <div className={`text-lg font-black cursor-help ${insight.audit_severity === 'CRITICAL' ? 'text-red-500' :
                                                                         insight.audit_severity === 'HIGH' ? 'text-orange-500' :
                                                                             insight.audit_severity === 'WATCH' ? 'text-blue-500' : 'text-slate-500'
                                                                         }`}>
-                                                                        {insight.audit_severity}
+                                                                        {riskLabel(insight.audit_severity)}
                                                                     </div>
-                                                                    {insight.score_formula && (
-                                                                        <div className="absolute bottom-full right-0 mb-2 z-50 hidden group-hover/score:block">
-                                                                            <div className="bg-slate-900 border border-amber-500/30 rounded-xl p-3 shadow-xl min-w-[220px]">
-                                                                                <p className="text-[8px] font-black text-amber-500 uppercase tracking-widest mb-1.5">Score Calculation</p>
-                                                                                <p className="text-[9px] font-mono text-slate-300 leading-relaxed">Signal × Materiality × NatureAdj × Multiplier</p>
-                                                                                <p className="text-[11px] font-mono font-black text-white mt-1">= {insight.score_formula}</p>
-                                                                            </div>
-                                                                        </div>
-                                                                    )}
+                                                                    
                                                                 </div>
                                                             </div>
 
                                                             {/* Logic Context */}
                                                             <div className="pl-2 bg-white/5 p-3 rounded-xl border border-white/5">
                                                                 <div className="flex items-center gap-2 mb-1">
-                                                                    <span className="text-[9px] font-black text-amber-500 uppercase tracking-widest">Logic:</span>
+                                                                    <span className="text-[9px] font-black text-amber-500 uppercase tracking-widest">판단 근거:</span>
                                                                     <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{insight.risk_category_label}</span>
                                                                 </div>
                                                                 <p className="text-[10px] text-slate-300 leading-tight">{insight.nature_context}</p>
@@ -579,10 +601,10 @@ export default function AuditWorkspace() {
                                                             {/* ── Drill-Down Detail (클릭 시 펼침) ── */}
                                                             {isExpanded && (
                                                                 <div className="pl-2 border-t border-amber-500/20 pt-4 flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-200">
-                                                                    <p className="text-[8px] font-black text-amber-500 uppercase tracking-widest">세부 분석 내역</p>
+                                                                    <p className="text-[8px] font-black text-amber-500 uppercase tracking-widest">거래 상세</p>
                                                                     <div className="bg-black/60 rounded-xl p-3 border border-white/5">
-                                                                        <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">탐지 사유</p>
-                                                                        <p className="text-[11px] text-slate-200 leading-relaxed">{insight.detection_reason}</p>
+                                                                        <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">확인할 내용</p>
+                                                                        <p className="text-[11px] text-slate-200 leading-relaxed">{plainAuditText(insight.detection_reason)}</p>
                                                                     </div>
                                                                     <div className="grid grid-cols-2 gap-2">
                                                                         <div className="bg-black/40 rounded-xl p-3 border border-white/5">
@@ -590,17 +612,11 @@ export default function AuditWorkspace() {
                                                                             <p className="text-sm font-black text-white">{(insight.delta_magnitude * 100).toFixed(1)}%</p>
                                                                         </div>
                                                                         <div className="bg-black/40 rounded-xl p-3 border border-white/5">
-                                                                            <p className="text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">권고 조치</p>
+                                                                            <p className="text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">필요한 조치</p>
                                                                             <p className="text-[10px] font-black text-amber-400">{insight.recommended_action}</p>
                                                                         </div>
                                                                     </div>
-                                                                    {insight.score_formula && (
-                                                                        <div className="bg-black/40 rounded-xl p-3 border border-amber-500/20">
-                                                                            <p className="text-[8px] font-black text-amber-500 uppercase tracking-widest mb-1">Score Formula</p>
-                                                                            <p className="text-[10px] font-mono text-slate-300">Signal × Materiality × NatureAdj × Multiplier</p>
-                                                                            <p className="text-xs font-mono font-black text-white mt-1">= {insight.score_formula}</p>
-                                                                        </div>
-                                                                    )}
+                                                                    
                                                                 </div>
                                                             )}
                                                         </div>
@@ -608,7 +624,7 @@ export default function AuditWorkspace() {
                                                 })
                                             ) : (
                                                 <div className="col-span-2 py-10 text-center opacity-40">
-                                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">전략적 특이사항 없음 (Clean)</p>
+                                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">현재 점검 기준에서는 눈에 띄는 거래 변화가 없습니다.</p>
                                                 </div>
                                             )}
                                         </div>
@@ -616,7 +632,7 @@ export default function AuditWorkspace() {
 
                                     {/* 2. Transaction Relations (AI Juror) */}
                                     <h4 className="text-[11px] font-black uppercase text-emerald-500 tracking-[0.2em] flex items-center gap-3 px-4">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> 이상 관계 탐지 (AI Relation Matrix)
+                                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />  함께 확인할 자료
                                     </h4>
 
                                     {relationCandidates.length === 0 ? (
@@ -624,15 +640,15 @@ export default function AuditWorkspace() {
                                             <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-6 opacity-20">
                                                 <Search size={32} />
                                             </div>
-                                            <p className="text-slate-500 font-bold">AI가 아직 새로운 관계를 발견하지 못했습니다.</p>
-                                            <p className="text-xs text-slate-600 mt-2">자료가 더 유입거나 Policy 객체가 등록되면 관계가 생성됩니다.</p>
+                                            <p className="text-slate-500 font-bold">아직 관련 자료를 찾지 못했습니다.</p>
+                                            <p className="text-xs text-slate-600 mt-2">자료나 사내 규정을 추가하면 관련 내용을 찾아볼 수 있습니다.</p>
                                         </div>
                                     ) : (
                                         relationCandidates.map((rel, i) => (
                                             <div key={i} className={`${rel.type === 'STRUCTURAL' ? 'bg-rose-500/5 border-rose-500/10' : 'bg-emerald-500/5 border-emerald-500/10'} border rounded-[40px] p-8 flex items-center gap-8 relative overflow-hidden group hover:border-emerald-500/30 transition-all shadow-lg`}>
                                                 <div className="flex-1 space-y-2">
                                                     <p className={`text-[10px] font-black ${rel.type === 'STRUCTURAL' ? 'text-rose-500' : 'text-emerald-500'} uppercase tracking-widest`}>
-                                                        {rel.type === 'STRUCTURAL' ? '구조적 리스크 (Structural)' : `분석 후보 (Candidate) #${i + 1}`}
+                                                        {rel.type === 'STRUCTURAL' ? "거래 구성의 변화" : `함께 확인할 항목 ${i + 1}`}
                                                     </p>
                                                     <div className="flex items-center gap-4">
                                                         <div className="text-xs font-black text-white px-2 py-1 bg-white/5 rounded truncate max-w-[120px]">{rel.from_object_id}</div>
@@ -641,13 +657,13 @@ export default function AuditWorkspace() {
                                                     </div>
                                                 </div>
                                                 <div className="flex-[2]">
-                                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">탐지 근거 (Reason)</p>
+                                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">확인이 필요한 이유</p>
                                                     <p className="text-xs text-slate-300 font-bold leading-relaxed">{rel.reason_codes}</p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">상태 (Status)</p>
+                                                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">검토 상태</p>
                                                     <span className={`px-3 py-1 text-[9px] font-black rounded-full uppercase tracking-widest ${rel.type === 'STRUCTURAL' ? 'bg-rose-500 text-white' : (rel.confidence === 'exact' ? 'bg-emerald-500 text-black' : 'bg-white/10 text-slate-400')}`}>
-                                                        {rel.meta?.status || (rel.confidence === 'exact' ? '정밀 일치' : rel.confidence === 'high' ? '높음' : '패턴 매칭')}
+                                                        {rel.meta?.status || (rel.confidence === 'exact' ? "정확히 일치" : rel.confidence === 'high' ? '높음' : "유사한 거래 형태")}
                                                     </span>
                                                 </div>
                                                 {role === 'Auditor' && rel.original_id && (
@@ -655,7 +671,8 @@ export default function AuditWorkspace() {
                                                         onClick={() => handlePromoteToReview(rel.original_id)}
                                                         className="ml-4 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase rounded-lg transition-all shadow-lg shadow-blue-900/40 whitespace-nowrap"
                                                     >
-                                                        이슈 등록
+                                                        
+                                                        검토 목록에 추가
                                                     </button>
                                                 )}
                                                 {rel.type === 'STRUCTURAL' && (
@@ -675,27 +692,27 @@ export default function AuditWorkspace() {
                                         (rel.meta?.evidence_quote) && (
                                             <div key={`evidence-${i}`} className="hidden group-hover:block absolute z-50 bg-slate-800 border border-emerald-500/30 p-6 rounded-2xl shadow-2xl w-[400px] right-full mr-4 top-0 animate-in fade-in zoom-in-95">
                                                 <h5 className="text-emerald-500 font-black uppercase text-xs mb-2 flex items-center gap-2">
-                                                    <BrainCircuit size={12} /> 배심원(AI) 제보 증거 (Evidence)
+                                                    <BrainCircuit size={12} />  AI가 참고한 자료
                                                 </h5>
                                                 <div className="bg-black/40 p-3 rounded-lg border border-white/5 mb-4">
                                                     <p className="text-white text-xs italic">"{rel.meta.evidence_quote}"</p>
                                                 </div>
 
                                                 <h5 className="text-blue-500 font-black uppercase text-xs mb-2 flex items-center gap-2">
-                                                    <Database size={12} /> 판심(Engine) 산출 근거 (Logic)
+                                                    <Database size={12} />  점검 내용
                                                 </h5>
                                                 <div className="space-y-1 text-[10px] text-slate-400 font-mono">
                                                     <div className="flex justify-between">
-                                                        <span>일치 기준 (Matched Criterion):</span>
+                                                        <span>적용한 점검 기준:</span>
                                                         <span className="text-white">{rel.meta.matched_criterion}</span>
                                                     </div>
                                                     <div className="flex justify-between">
-                                                        <span>이상 점수 (Anomaly Score):</span>
+                                                        <span>거래 변화:</span>
                                                         <span className="text-white">{rel.meta.s_score?.toFixed(2)}</span>
                                                     </div>
                                                     <div className="flex justify-between border-t border-white/10 pt-1 mt-1">
-                                                        <span>최종 판결 (Verdict):</span>
-                                                        <span className="text-emerald-400 font-bold">{rel.meta.risk_label === 'HIGH' ? '심각' : rel.meta.risk_label === 'MEDIUM' ? '주의' : '낮음'} 위험 (RISK)</span>
+                                                        <span>검토 결과:</span>
+                                                        <span className="text-emerald-400 font-bold">{rel.meta.risk_label === 'HIGH' ? '심각' : rel.meta.risk_label === 'MEDIUM' ? '주의' : '낮음'}  위험</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -711,16 +728,16 @@ export default function AuditWorkspace() {
                             <div className="bg-slate-900/80 border border-white/10 rounded-[48px] p-12 shadow-2xl">
                                 <div className="flex justify-between items-start mb-12">
                                     <div className="space-y-3">
-                                        <span className="bg-emerald-500 text-black px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">감사 최종 보고서 (Final Report)</span>
+                                        <span className="bg-emerald-500 text-black px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">최종 감사 보고서</span>
                                         <h2 className="text-4xl font-black text-white italic tracking-tighter uppercase">{currentSession.name}</h2>
                                         <div className="flex items-center gap-4 text-slate-500 font-bold uppercase tracking-widest text-[10px]">
-                                            <span>Session ID: {currentSession.id}</span>
+                                            <span>검토 번호: {currentSession.id}</span>
                                             <span className="w-1 h-1 bg-slate-700 rounded-full" />
-                                            <span>Period: {currentSession.period_start} ~ {currentSession.period_end}</span>
+                                            <span>대상 기간: {currentSession.period_start} ~ {currentSession.period_end}</span>
                                         </div>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-1">종료 일자 (Closed Date)</p>
+                                        <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-1">검토 종료일</p>
                                         <p className="text-xl font-black text-white">{currentSession.created_at.split(' ')[0]}</p>
                                     </div>
                                 </div>
@@ -731,7 +748,7 @@ export default function AuditWorkspace() {
                                     <div className="bg-black/40 border border-emerald-500/20 p-8 rounded-[32px] relative overflow-hidden group">
                                         <div className="relative z-10">
                                             <h4 className="text-[10px] font-black text-emerald-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                                <ShieldCheck size={14} /> Confirmed Risk Level
+                                                <ShieldCheck size={14} />  확인된 항목의 위험 점수
                                             </h4>
                                             <div className="flex items-baseline gap-2">
                                                 <span className="text-5xl font-black text-white italic">
@@ -742,11 +759,9 @@ export default function AuditWorkspace() {
                                                         return Math.min(100, (h * 25) + (m * 10));
                                                     })()}
                                                 </span>
-                                                <span className="text-slate-500 font-black text-xl italic uppercase">pts</span>
+                                                <span className="text-slate-500 font-black text-xl italic uppercase">점</span>
                                             </div>
-                                            <p className="text-[9px] text-slate-400 mt-4 leading-relaxed font-bold uppercase italic">
-                                                *공식 리스크 점수: 확정된 발견 사항(Confirmed)만 반영되었습니다.
-                                            </p>
+                                            
                                         </div>
                                         <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                                             <Zap size={80} />
@@ -757,26 +772,24 @@ export default function AuditWorkspace() {
                                     <div className="bg-black/40 border border-amber-500/20 p-8 rounded-[32px] relative overflow-hidden group">
                                         <div className="relative z-10">
                                             <h4 className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                                <BrainCircuit size={14} /> Review Status Overview
+                                                <BrainCircuit size={14} />  항목별 검토 상태
                                             </h4>
                                             <div className="flex items-center gap-4">
                                                 <div className="flex flex-col">
                                                     <span className="text-3xl font-black text-white italic">
                                                         {reviewQueue.filter(i => ['PENDING', 'ESCALATED', 'DEFERRED'].includes(i.status)).length}
                                                     </span>
-                                                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Pending Signals</span>
+                                                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">검토 대기</span>
                                                 </div>
                                                 <div className="h-10 w-[1px] bg-white/10" />
                                                 <div className="flex flex-col">
                                                     <span className="text-3xl font-black text-white/40 italic">
                                                         {reviewQueue.filter(i => i.status === 'CONFIRMED').length}
                                                     </span>
-                                                    <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Confirmed</span>
+                                                    <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">확인 완료</span>
                                                 </div>
                                             </div>
-                                            <p className="text-[9px] text-amber-500/70 mt-4 leading-relaxed font-bold uppercase italic">
-                                                "현재 다수의 발견 사항이 검토 대기(Open) 상태이며, 최종 확정 시 공식 점수에 반영됩니다."
-                                            </p>
+                                            
                                         </div>
                                     </div>
 
@@ -784,11 +797,11 @@ export default function AuditWorkspace() {
                                     <div className="bg-black/40 border border-blue-500/20 p-8 rounded-[32px] relative overflow-hidden group">
                                         <div className="relative z-10">
                                             <h4 className="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                                <Database size={14} /> Financial Exposure
+                                                <Database size={14} />  영향 금액
                                             </h4>
                                             <div className="space-y-2">
                                                 <div className="flex justify-between items-baseline">
-                                                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Confirmed</span>
+                                                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">확인 완료</span>
                                                     <span className="text-xl font-black text-white italic">
                                                         ₩{reviewQueue.filter(i => i.status === 'CONFIRMED').reduce((acc, curr) => {
                                                             try { return acc + (JSON.parse(curr.snapshot_data || '{}').amount || 0); } catch (e) { return acc; }
@@ -796,7 +809,7 @@ export default function AuditWorkspace() {
                                                     </span>
                                                 </div>
                                                 <div className="flex justify-between items-baseline opacity-40">
-                                                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Potential (Open)</span>
+                                                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">검토 중인 예상 금액</span>
                                                     <span className="text-lg font-black text-slate-300 italic">
                                                         ₩{reviewQueue.filter(i => ['PENDING', 'ESCALATED', 'DEFERRED'].includes(i.status)).reduce((acc, curr) => {
                                                             try { return acc + (JSON.parse(curr.snapshot_data || '{}').amount || 0); } catch (e) { return acc; }
@@ -811,52 +824,54 @@ export default function AuditWorkspace() {
                                 {/* Main Report Content */}
                                 <div className="prose prose-invert max-w-none">
                                     <div className="p-12 bg-black/60 border border-white/5 rounded-[40px] font-sans text-slate-300 leading-relaxed whitespace-pre-wrap text-sm shadow-inner">
-                                        {currentSession.final_report || "No summary report generated for this session."}
+                                        {currentSession.final_report || "아직 이 검토의 요약 보고서를 만들지 않았습니다."}
                                     </div>
 
                                     <div className="mt-8 text-center text-[10px] font-black text-slate-600 uppercase tracking-[0.2em] italic">
-                                        “본 보고서의 공식 리스크 평가는 감사인의 최종 확정(adjudication)을 완료한 사항만을 기준으로 산출되었습니다.”
+                                        
+                                        이 보고서의 위험 점수에는 감사 담당자가 검토를 마친 항목만 반영했습니다.
                                     </div>
                                 </div>
                             </div>
 
                             <div className="mt-12 p-8 bg-emerald-500/5 border border-emerald-500/10 rounded-[32px] flex flex-col md:flex-row justify-between items-center gap-8">
                                 <div>
-                                    <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest mb-1">Quality Assurance Status</p>
+                                    <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest mb-1">최종 검토 상태</p>
                                     <h4 className="text-xl font-black text-white italic uppercase tracking-tighter">
-                                        {currentSession.reviewer_ack ? "Confirmed & Signed" : "Pending Signature"}
+                                        {currentSession.reviewer_ack ? "최종 승인 완료" : "최종 승인 대기"}
                                     </h4>
                                     {currentSession.reviewer_ack && (
                                         <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-widest">
-                                            Signed by: {currentSession.reviewer_name} on {currentSession.reviewer_ack.substring(0, 10)}
+                                            
+                                            승인자: {currentSession.reviewer_name}  승인일 {currentSession.reviewer_ack.substring(0, 10)}
                                         </p>
                                     )}
                                 </div>
                                 {currentSession.reviewer_ack ? (
                                     <div className="flex items-center gap-3 text-emerald-500">
                                         <ShieldCheck size={32} />
-                                        <span className="text-[10px] font-black uppercase tracking-widest">Digital Audit Seal Applied</span>
+                                        <span className="text-[10px] font-black uppercase tracking-widest">최종 승인 기록을 저장했습니다.</span>
                                     </div>
                                 ) : role === 'Reviewer' ? (
                                     <button
                                         onClick={handleAcknowledgeReport}
                                         className="px-10 py-4 bg-emerald-600 text-white rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-emerald-500 transition-all shadow-xl shadow-emerald-900/40 flex items-center gap-3"
                                     >
-                                        <CheckCircle2 size={18} /> Sign & Approve Report
+                                        <CheckCircle2 size={18} />  보고서 최종 승인
                                     </button>
                                 ) : (
                                     <div className="text-slate-600 text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                        <Clock size={16} /> Auditor Waiting for Reviewer Action
+                                        <Clock size={16} />  검토 책임자의 승인을 기다리고 있습니다.
                                     </div>
                                 )}
                             </div>
 
                             <div className="mt-12 flex items-center justify-center gap-6">
                                 <button className="px-8 py-3 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-black text-slate-400 uppercase tracking-widest hover:bg-white/10 transition-all flex items-center gap-2">
-                                    <FileText size={16} /> Export to PDF
+                                    <FileText size={16} />  인쇄 / PDF 저장
                                 </button>
                                 <button className="px-8 py-3 bg-blue-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all flex items-center gap-2 shadow-lg shadow-blue-900/40">
-                                    <Layers size={16} /> Share with Compliance
+                                    <Layers size={16} />  준법 담당자와 공유
                                 </button>
                             </div>
                         </div>
@@ -865,19 +880,19 @@ export default function AuditWorkspace() {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <h3 className="text-2xl font-black text-white italic uppercase flex items-center gap-3">
-                                        <ShieldAlert className="text-rose-500" size={28} /> 이상 징후 및 이슈 검토 목록
+                                        <ShieldAlert className="text-rose-500" size={28} />  검토할 항목
                                     </h3>
-                                    <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-widest">배정된 전수 조사 대상 중 AI가 추출한 검토 필요 항목입니다.</p>
+                                    <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-widest">추가 확인이 필요한 항목입니다. 근거 자료를 살펴보고 처리해 주세요.</p>
                                 </div>
                                 <div className="flex gap-4">
                                     <div className="bg-white/5 px-6 py-3 rounded-2xl border border-white/5 flex items-center gap-6 shadow-2xl">
                                         <div className="text-center">
-                                            <p className="text-[9px] font-black text-slate-500 uppercase">검토 대기 (Pending)</p>
+                                            <p className="text-[9px] font-black text-slate-500 uppercase">검토 대기</p>
                                             <p className="text-xl font-black text-white">{reviewQueue.filter(i => i.status === 'PENDING').length}</p>
                                         </div>
                                         <div className="w-px h-8 bg-white/10" />
                                         <div className="text-center">
-                                            <p className="text-[9px] font-black text-slate-500 uppercase">조사 확정 (Confirmed)</p>
+                                            <p className="text-[9px] font-black text-slate-500 uppercase">확인 완료</p>
                                             <p className="text-xl font-black text-emerald-500">{reviewQueue.filter(i => i.status === 'CONFIRMED').length}</p>
                                         </div>
                                     </div>
@@ -890,8 +905,8 @@ export default function AuditWorkspace() {
                                         <div className="w-20 h-20 bg-emerald-500/10 rounded-full flex items-center justify-center mx-auto mb-8">
                                             <CheckCircle2 className="text-emerald-500" size={40} />
                                         </div>
-                                        <h4 className="text-xl font-black text-white uppercase italic">Queue is Empty</h4>
-                                        <p className="text-slate-500 font-bold mt-2 max-w-md mx-auto">새로운 자료가 입고되거나 AI가 관계 불일치를 발견하면 여기에 검토 항목이 생성됩니다.</p>
+                                        <h4 className="text-xl font-black text-white uppercase italic">검토할 항목이 없습니다.</h4>
+                                        <p className="text-slate-500 font-bold mt-2 max-w-md mx-auto">자료를 추가로 점검하면 확인이 필요한 항목이 여기에 표시됩니다.</p>
                                     </div>
                                 ) : (
                                     reviewQueue
@@ -911,12 +926,12 @@ export default function AuditWorkspace() {
                                                                     item.status === 'ESCALATED' ? 'bg-rose-500/20 text-rose-500' :
                                                                         'bg-slate-500/20 text-slate-500'
                                                                 }`}>
-                                                                {item.status === 'PENDING' ? '검토 대기 (Pending)' :
-                                                                    item.status === 'CONFIRMED' ? '이슈 확정 (Confirmed)' :
-                                                                        item.status === 'ESCALATED' ? '상신 (Escalated)' :
-                                                                            item.status === 'DISMISSED' ? '기각 (Dismissed)' : item.status}
+                                                                {item.status === 'PENDING' ? "검토 대기" :
+                                                                    item.status === 'CONFIRMED' ? "확인 완료" :
+                                                                        item.status === 'ESCALATED' ? "책임자 검토 요청" :
+                                                                            item.status === 'DISMISSED' ? "검토 대상에서 제외" : item.status}
                                                             </span>
-                                                            <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">ID: #{item.id}</span>
+                                                            <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">항목 번호:{item.id}</span>
                                                         </div>
 
                                                         <div className="space-y-6">
@@ -926,7 +941,7 @@ export default function AuditWorkspace() {
 
                                                             {item.snapshot_data && (
                                                                 <div className="space-y-3">
-                                                                    <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2"><EyeOff size={11} /> 분석 내용 및 증거 추출 (Audit Trail Snapshot)</p>
+                                                                    <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2"><EyeOff size={11} />  분석 내용과 근거 자료</p>
                                                                     <div className="bg-black/60 border border-white/5 rounded-2xl p-6 font-mono text-[11px] text-emerald-500/80 leading-relaxed shadow-inner">
                                                                         {item.snapshot_data}
                                                                     </div>
@@ -937,7 +952,7 @@ export default function AuditWorkspace() {
 
                                                             {item.reviewer_final_note && (
                                                                 <div className="p-6 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl">
-                                                                    <p className="text-[9px] font-black text-emerald-500 uppercase tracking-widest mb-2 flex items-center gap-2"><ShieldCheck size={11} /> 검토 책임자 최종 판단 (Reviewer Verdict)</p>
+                                                                    <p className="text-[9px] font-black text-emerald-500 uppercase tracking-widest mb-2 flex items-center gap-2"><ShieldCheck size={11} />  검토 책임자 의견</p>
                                                                     <p className="text-xs text-white font-bold italic">"{item.reviewer_final_note}"</p>
                                                                 </div>
                                                             )}
@@ -945,12 +960,12 @@ export default function AuditWorkspace() {
                                                             <div className="flex flex-wrap items-center gap-4">
                                                                 <div className="flex items-center gap-2 bg-black/40 px-3 py-2 rounded-xl border border-white/5 text-blue-400">
                                                                     <Database size={14} />
-                                                                    <span className="text-[10px] font-black font-mono uppercase">Target: {item.object_id || 'Global Context'}</span>
+                                                                    <span className="text-[10px] font-black font-mono uppercase">대상: {item.object_id || '전체 자료'}</span>
                                                                 </div>
                                                                 {item.relation_candidate_id && (
                                                                     <div className="flex items-center gap-2 bg-black/40 px-3 py-2 rounded-xl border border-white/5 text-emerald-400">
                                                                         <BrainCircuit size={14} />
-                                                                        <span className="text-[10px] font-black font-mono uppercase">Rel: {item.relation_candidate_id}</span>
+                                                                        <span className="text-[10px] font-black font-mono uppercase">관련 자료: {item.relation_candidate_id}</span>
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -964,13 +979,14 @@ export default function AuditWorkspace() {
                                                                     onClick={() => handleResolveEscalation(item.id, 'CONFIRMED')}
                                                                     className="w-full bg-rose-600 text-white py-5 rounded-[28px] font-black text-xs uppercase tracking-[0.2em] hover:bg-rose-500 shadow-xl shadow-rose-950/20 transition-all flex items-center justify-center gap-3 active:scale-95"
                                                                 >
-                                                                    <ShieldCheck size={18} /> 조사 확정 (Confirm issues)
+                                                                    <ShieldCheck size={18} />  확인 완료로 표시
                                                                 </button>
                                                                 <button
                                                                     onClick={() => handleResolveEscalation(item.id, 'DISMISSED')}
                                                                     className="w-full bg-white/5 border border-white/10 text-slate-400 py-4 rounded-[24px] font-black text-[10px] uppercase tracking-widest hover:bg-white/10 transition-all"
                                                                 >
-                                                                    상신 기각 (Dismiss Escalation)
+                                                                    
+                                                                    요청 반려
                                                                 </button>
                                                             </>
 
@@ -982,20 +998,20 @@ export default function AuditWorkspace() {
                                                                         <Lock size={20} />
                                                                     </div>
                                                                     <div>
-                                                                        <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">최종 승인 및 봉출됨 (Sealed)</p>
-                                                                        <p className="text-[9px] text-slate-500 font-bold mt-1">Status Locked</p>
+                                                                        <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">최종 승인 완료</p>
+                                                                        <p className="text-[9px] text-slate-500 font-bold mt-1">수정 불가</p>
                                                                     </div>
                                                                 </div>
                                                             ) : (
                                                                 <>
                                                                     <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl mb-2 text-center">
-                                                                        <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">감사인 검증 완료</p>
+                                                                        <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">감사 담당자 검토 완료</p>
                                                                     </div>
                                                                     <button
                                                                         onClick={() => handleResolveEscalation(item.id, 'SEALED')}
                                                                         className="w-full bg-emerald-500 text-white py-5 rounded-[28px] font-black text-xs uppercase tracking-[0.2em] hover:bg-emerald-400 shadow-xl shadow-emerald-500/50 hover:shadow-emerald-500/70 transition-all flex items-center justify-center gap-3 active:scale-95 animate-pulse hover:animate-none"
                                                                     >
-                                                                        <CheckCircle2 size={18} /> 최종 승인 및 봉출 (Seal)
+                                                                        <CheckCircle2 size={18} />  최종 승인
                                                                     </button>
                                                                 </>
                                                             )
@@ -1005,7 +1021,7 @@ export default function AuditWorkspace() {
                                                                     onClick={() => handleUpdateStatus(item.id, 'CONFIRMED')}
                                                                     className="w-full bg-emerald-600 text-white py-5 rounded-[28px] font-black text-xs uppercase tracking-[0.2em] hover:bg-emerald-500 shadow-xl shadow-emerald-950/20 transition-all flex items-center justify-center gap-3 active:scale-95"
                                                                 >
-                                                                    <CheckCircle2 size={18} /> Confirm review (불변 처리)
+                                                                    <CheckCircle2 size={18} />  검토 완료로 확정
                                                                 </button>
                                                                 <button
                                                                     onClick={() => handleDeepDive(item)}
@@ -1013,34 +1029,36 @@ export default function AuditWorkspace() {
                                                                     className="w-full bg-blue-600/20 border border-blue-500/30 text-blue-400 py-4 rounded-[24px] font-black text-[10px] uppercase tracking-widest hover:bg-blue-600/30 transition-all flex items-center justify-center gap-3"
                                                                 >
                                                                     {isDeepDiveLoading ? <Loader2 className="animate-spin" size={14} /> : <BrainCircuit size={14} />}
-                                                                    AI Fraud Deep Dive (심층 분석)
+                                                                    
+                                                                    AI 상세 분석
                                                                 </button>
                                                                 <div className="grid grid-cols-2 gap-3">
                                                                     <button
                                                                         onClick={() => handleUpdateStatus(item.id, 'ESCALATED')}
                                                                         className="bg-rose-500/10 border border-rose-500/20 text-rose-500 py-4 rounded-[24px] font-black text-[10px] uppercase tracking-widest hover:bg-rose-500/20 transition-all flex items-center justify-center gap-2"
                                                                     >
-                                                                        <ShieldAlert size={14} /> 상신 (Escalate)
+                                                                        <ShieldAlert size={14} />  책임자에게 검토 요청
                                                                     </button>
                                                                     <button
                                                                         onClick={() => handleUpdateStatus(item.id, 'DEFERRED')}
                                                                         className="bg-slate-500/10 border border-slate-500/20 text-slate-400 py-4 rounded-[24px] font-black text-[10px] uppercase tracking-widest hover:bg-slate-500/20 transition-all flex items-center justify-center gap-2"
                                                                     >
-                                                                        <Clock size={14} /> 보류 (Defer)
+                                                                        <Clock size={14} />  나중에 검토
                                                                     </button>
                                                                 </div>
                                                                 <button
                                                                     onClick={() => handleUpdateStatus(item.id, 'DISMISSED')}
                                                                     className="w-full bg-white/5 border border-white/10 text-slate-500 py-3 rounded-[24px] font-black text-[9px] uppercase tracking-widest hover:bg-white/10 transition-all"
                                                                 >
-                                                                    기각 처리 (Dismiss)
+                                                                    
+                                                                    검토 대상에서 제외
                                                                 </button>
                                                             </>
                                                         ) : (
                                                             <div className="text-center py-8 opacity-40">
                                                                 <Lock size={24} className="mx-auto mb-2" />
                                                                 <p className="text-[9px] font-black uppercase tracking-widest">
-                                                                    {currentSession?.reviewer_ack ? 'Session Sealed (봉인됨)' : `Action Locked for ${role}`}
+                                                                    {currentSession?.reviewer_ack ? "검토를 마쳤습니다." : `Action Locked for ${role}`}
                                                                 </p>
                                                             </div>
                                                         )}
@@ -1077,15 +1095,15 @@ export default function AuditWorkspace() {
                                         <BrainCircuit size={28} />
                                     </div>
                                     <div>
-                                        <h2 className="text-2xl font-black text-white italic uppercase tracking-tight">AI Fraud Deep Dive</h2>
-                                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">In-depth Intent & Pattern Analysis</p>
+                                        <h2 className="text-2xl font-black text-white italic uppercase tracking-tight">AI 상세 분석</h2>
+                                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">거래의 목적과 반복 양상을 살펴봅니다.</p>
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-12 gap-12">
                                     <div className="md:col-span-4 space-y-8">
                                         <div className="bg-black/40 rounded-[32px] p-8 border border-white/5 text-center">
-                                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">Fraud Probability</p>
+                                            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">AI 분석 참고 점수</p>
                                             <div className="relative inline-flex items-center justify-center">
                                                 <svg className="w-32 h-32 transform -rotate-90">
                                                     <circle cx="64" cy="64" r="58" stroke="currentColor" strokeWidth="8" fill="transparent" className="text-slate-800" />
@@ -1098,23 +1116,23 @@ export default function AuditWorkspace() {
                                                 <span className="absolute text-3xl font-black text-white italic">{(deepDiveResult.fraud_probability * 100).toFixed(0)}%</span>
                                             </div>
                                             <p className={`mt-4 text-[10px] font-black uppercase tracking-widest ${deepDiveResult.fraud_probability > 0.8 ? "text-rose-500" : "text-amber-500"}`}>
-                                                {deepDiveResult.fraud_probability > 0.8 ? "Critical Warning" : "High Suspicion"}
+                                                {deepDiveResult.fraud_probability > 0.8 ? "우선 확인 필요" : "추가 확인 필요"}
                                             </p>
                                         </div>
 
                                         <div className="bg-blue-500/5 rounded-[32px] p-6 border border-blue-500/10">
                                             <h4 className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                                <Activity size={14} /> Similar Case Correlation
+                                                <Activity size={14} />  유사한 사례
                                             </h4>
                                             <div className="text-3xl font-black text-white italic mb-1">{deepDiveResult.similar_cases_count} 건</div>
-                                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">관련 데이터 탐지됨</p>
+                                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">관련 자료를 찾았습니다.</p>
                                         </div>
                                     </div>
 
                                     <div className="md:col-span-8 space-y-8">
                                         <section>
                                             <h4 className="text-[11px] font-black text-emerald-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                                <Terminal size={14} /> Intent Analysis (의도 분석)
+                                                <Terminal size={14} />  거래 목적 검토
                                             </h4>
                                             <div className="bg-black/60 rounded-3xl p-8 border border-white/5 shadow-inner">
                                                 <p className="text-slate-200 leading-relaxed font-bold italic text-sm">
@@ -1125,7 +1143,7 @@ export default function AuditWorkspace() {
 
                                         <section>
                                             <h4 className="text-[11px] font-black text-amber-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                                <Layers size={14} /> Pattern Signatures
+                                                <Layers size={14} />  반복되는 거래 특징
                                             </h4>
                                             <div className="space-y-3">
                                                 {deepDiveResult.pattern_correlation.map((p: string, i: number) => (
@@ -1139,12 +1157,12 @@ export default function AuditWorkspace() {
 
                                         <section>
                                             <h4 className="text-[11px] font-black text-rose-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                                <ClipboardList size={14} /> Recommended Interview Questions
+                                                <ClipboardList size={14} />  담당자에게 확인할 질문
                                             </h4>
                                             <div className="space-y-3">
                                                 {deepDiveResult.suggested_interview_questions.map((q: string, i: number) => (
                                                     <div key={i} className="bg-rose-500/5 border border-rose-500/10 p-5 rounded-2xl">
-                                                        <p className="text-xs text-rose-300 font-black italic">Q: {q}</p>
+                                                        <p className="text-xs text-rose-300 font-black italic">질문: {q}</p>
                                                     </div>
                                                 ))}
                                             </div>
@@ -1153,7 +1171,7 @@ export default function AuditWorkspace() {
                                 </div>
 
                                 <div className="mt-12 pt-8 border-t border-white/5">
-                                    <h4 className="text-[11px] font-black text-slate-500 uppercase tracking-widest mb-6">Evidence Cluster (Cross-Transaction Evidence)</h4>
+                                    <h4 className="text-[11px] font-black text-slate-500 uppercase tracking-widest mb-6">함께 확인할 거래 자료</h4>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         {deepDiveResult.evidence_cluster.map((e: string, i: number) => (
                                             <div key={i} className="bg-black/40 p-4 rounded-2xl border border-white/5 font-mono text-[9px] text-slate-400">
@@ -1169,7 +1187,8 @@ export default function AuditWorkspace() {
                                     onClick={() => setDeepDiveResult(null)}
                                     className="px-10 py-4 bg-slate-800 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-700 transition-all"
                                 >
-                                    Close Analysis
+                                    
+                                    분석 창 닫기
                                 </button>
                             </div>
                         </motion.div>

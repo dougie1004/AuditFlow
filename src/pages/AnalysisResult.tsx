@@ -1,3 +1,4 @@
+import { riskLabel, plainAuditText } from '../lib/audit-language';
 import React, { useEffect, useState, useMemo } from 'react';
 import { safeInvoke } from '../lib/tauri-bridge';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -37,9 +38,9 @@ const SeverityBadge = ({ severity }: { severity: string }) => {
         Low: "bg-blue-500 text-white border-blue-600",
     };
     const labels: Record<string, string> = {
-        Critical: "치명적",
+        Critical: "매우 높음",
         High: "높음",
-        Medium: "중간",
+        Medium: "보통",
         Low: "낮음",
     };
     return (
@@ -75,7 +76,7 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
             setAiSummary(summary as string);
             setShowSummaryModal(true);
         } catch (e) {
-            alert("요약 생성 실패: " + e);
+            alert("요약을 만들지 못했습니다: " + e);
         } finally {
             setGeneratingSummary(false);
         }
@@ -115,15 +116,15 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
     }, [activeProject, location.state]);
 
     const handleDismiss = async (id: number) => {
-        if (!confirm("해당 발견 사항을 항목에서 제외하시겠습니까?")) return;
+        if (!confirm("이 항목을 검토 목록에서 제외할까요?")) return;
         try {
             await safeInvoke('dismiss_audit_issue', { issueId: id });
             setIssues(prev => prev.filter(i => i.id !== id));
             setSelectedId(null);
-            alert("기각 처리되었습니다.");
+            alert("검토 목록에서 제외했습니다.");
         } catch (err) {
             console.error(err);
-            alert("처리 중 오류가 발생했습니다.");
+            alert("처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
     };
 
@@ -151,16 +152,16 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
 
     const submitToScenario = async () => {
         const finalCategory = modalData.category === 'CUSTOM' ? modalData.custom : modalData.category;
-        if (!finalCategory) { alert("카테고리를 입력해주세요."); return; }
+        if (!finalCategory) { alert("업무 영역을 입력해 주세요."); return; }
 
         try {
             await safeInvoke('add_issue_to_scenarios', { issueId: modalData.issueId, category: finalCategory, isAi: true });
-            alert("시나리오에 성공적으로 반영되었습니다. (AI 지식베이스 학습 완료)");
+            alert("점검 기준에 추가했습니다.");
             setIssues(prev => prev.filter(i => i.id !== modalData.issueId));
             setSelectedId(null);
             setShowCatModal(false);
         } catch (err) {
-            alert("반영 실패: " + err);
+            alert("변경 내용을 저장하지 못했습니다: " + err);
         }
     };
 
@@ -170,21 +171,21 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
 수신: 관련 담당자
 참조: 감사팀
 
-귀 부서의 지출 내역 감사 중 아래와 같은 특이사항이 발견되었습니다.
+지출 내역을 점검하던 중 아래 거래를 추가로 확인할 필요가 있어 연락드립니다.
 
-1. 발견 항목: ${issue.issue_title}
+1. 확인할 항목: ${issue.issue_title}
 2. 상세 내용: ${issue.description}
-3. 증빙 데이터: ${issue.evidence_quote || "별첨 참조"}
-4. 조치 권고: ${issue.recommendations || "관련 증빙 제출 및 소명"}
+3. 근거 자료: ${issue.evidence_quote || "첨부 자료 확인"}
+4. 요청 사항: ${issue.recommendations || "거래 목적을 설명하고 계약서·승인서 등 관련 자료를 보내 주세요."}
 
-위 내용에 대해 3일 이내에 소명 자료를 제출해 주시기 바랍니다.
+아래 내용을 확인하고 3일 안에 설명과 관련 자료를 보내 주세요.
 
-- AuditFlow 자동 생성됨 -
+- AuditFlow에서 작성한 요청 초안 -
         `;
 
         // 클립보드 복사
         navigator.clipboard.writeText(body).then(() => {
-            alert("이메일 본문이 클립보드에 복사되었습니다.\n메일 작성 창에 붙여넣기(Ctrl+V) 하세요.");
+            alert("메일 내용을 복사했습니다. 메일 작성 창에 붙여넣어 확인한 뒤 보내 주세요.");
         });
 
         // 메일 앱 띄우기
@@ -224,17 +225,17 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                 <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-10">
                     <div>
                         <button onClick={onBack} className="flex items-center gap-1 text-xs text-slate-400 font-bold hover:text-blue-600 mb-2 group">
-                            <ArrowLeft className="w-3 h-3 group-hover:-translate-x-1 transition-transform" /> {location.state ? '대시보드로 돌아가기' : '커맨드 센터'}
+                            <ArrowLeft className="w-3 h-3 group-hover:-translate-x-1 transition-transform" /> {location.state ? "감사 현황으로 돌아가기" : "감사 현황"}
                         </button>
                         <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                            <Fingerprint className="w-5 h-5 text-blue-600" /> AI 정밀 탐지 리포트
+                            <Fingerprint className="w-5 h-5 text-blue-600" />  AI 점검 결과
                         </h2>
                         {location.state && (
                             <button
                                 onClick={() => { navigate(location.pathname, { replace: true, state: null }); window.location.reload(); }}
                                 className="mt-2 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-500 px-2 py-1 rounded-md font-bold uppercase flex items-center gap-1"
                             >
-                                <XCircle className="w-3 h-3" /> 필터 해제 (전체 보기)
+                                <XCircle className="w-3 h-3" />  전체 항목 보기
                             </button>
                         )}
                     </div>
@@ -262,7 +263,8 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                         className="w-full py-3 bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:from-black hover:to-slate-900 transition-all flex items-center justify-center gap-2 shadow-lg shadow-slate-200"
                     >
                         {generatingSummary ? <Loader2 className="animate-spin w-4 h-4" /> : <FileText className="w-4 h-4 text-blue-400" />}
-                        경영진 요약 보고 (Executive Summary)
+                        
+                        보고 내용 요약
                     </button>
                 </div>
 
@@ -275,14 +277,14 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                         >
                             <div className="flex justify-between items-start mb-3">
                                 <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">
-                                    {(issue.row_index || 0) > 0 ? `지출 데이터 #00${issue.row_index}` : '시스템 문서'}
+                                    {(issue.row_index || 0) > 0 ? `지출 데이터 #00${issue.row_index}` : '등록된 문서'}
                                 </span>
                                 <SeverityBadge severity={issue.severity} />
                             </div>
                             <h4 className={`font-black text-sm mb-2 leading-tight ${selectedId === issue.id ? 'text-blue-700' : 'text-slate-800'}`}>
-                                {issue.issue_title}
+                                {plainAuditText(issue.issue_title)}
                             </h4>
-                            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">{issue.description}</p>
+                            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">{plainAuditText(issue.description)}</p>
                         </div>
                     ))}
                 </div>
@@ -303,15 +305,15 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                                     </span>
                                 </div>
                                 <h1 className="text-4xl font-black text-slate-900 tracking-tighter mb-6 leading-tight">
-                                    {selectedIssue.issue_title}
+                                    {plainAuditText(selectedIssue.issue_title)}
                                 </h1>
                                 <Card className="bg-red-50/50 border-red-100 p-4 flex items-start gap-3">
                                     <AlertTriangle className="w-5 h-5 text-red-500 mt-1 shrink-0" />
                                     <div className="flex flex-col">
-                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">감사 데이터 출처 (AUDIT SOURCE)</span>
-                                        <h3 className="text-sm font-black text-slate-800 line-clamp-1">{selectedIssue.issue_title}</h3>
-                                        <p className="text-[10px] font-black text-red-400 uppercase mt-3 mb-1">AI 탐지 리스크 분석</p>
-                                        <p className="text-sm text-red-900 font-medium leading-relaxed">{selectedIssue.description}</p>
+                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">원본 자료</span>
+                                        <h3 className="text-sm font-black text-slate-800 line-clamp-1">{plainAuditText(selectedIssue.issue_title)}</h3>
+                                        <p className="text-[10px] font-black text-red-400 uppercase mt-3 mb-1">AI가 찾은 확인 사항</p>
+                                        <p className="text-sm text-red-900 font-medium leading-relaxed">{plainAuditText(selectedIssue.description)}</p>
                                     </div>
                                 </Card>
                             </div>
@@ -320,11 +322,11 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                         <div className="p-10 max-w-5xl space-y-8">
                             <section>
                                 <h3 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
-                                    <Database className="w-4 h-4" /> 객관적 증빙 데이터 (Raw Data)
+                                    <Database className="w-4 h-4" />  원본 거래 내역
                                 </h3>
                                 <Card className="p-0 border-none shadow-2xl">
                                     <div className="bg-slate-900 p-6 font-mono text-xs text-blue-400 overflow-x-auto leading-loose whitespace-pre-wrap">
-                                        {selectedIssue.evidence_quote || selectedIssue.raw_row_data || "증빙 데이터를 찾을 수 없습니다."}
+                                        {selectedIssue.evidence_quote || selectedIssue.raw_row_data || "관련 자료를 찾지 못했습니다."}
                                     </div>
                                 </Card>
                             </section>
@@ -332,49 +334,50 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <Card className="p-6 bg-white border-blue-100">
                                     <h4 className="flex items-center gap-2 font-black text-slate-800 text-sm uppercase tracking-tight mb-4 text-blue-600">
-                                        <BrainCircuit className="w-4 h-4" /> 추천 조치 사항 (Recommendation)
+                                        <BrainCircuit className="w-4 h-4" />  권장 확인 사항
                                     </h4>
-                                    <p className="text-sm text-slate-600 font-medium leading-relaxed">{selectedIssue.recommendations || "추천 조치가 없습니다."}</p>
+                                    <p className="text-sm text-slate-600 font-medium leading-relaxed">{selectedIssue.recommendations || "아직 제안된 조치가 없습니다."}</p>
                                 </Card>
                                 {getDisplayImage(selectedIssue) && (
                                     <Card className="p-6 bg-white border-amber-100">
                                         <h4 className="flex items-center gap-2 font-black text-slate-800 text-sm uppercase tracking-tight mb-4 text-amber-600">
-                                            <ImageIcon className="w-4 h-4" /> 시각적 증빙 내역
+                                            <ImageIcon className="w-4 h-4" />  첨부 이미지
                                         </h4>
                                         <div className="rounded-xl overflow-hidden border border-slate-100">
                                             <img
                                                 src={getDisplayImage(selectedIssue)!}
-                                                alt="Evidence"
+                                                alt="근거 자료"
                                                 className="w-full h-auto object-cover hover:scale-105 transition-transform duration-500"
                                             />
                                         </div>
                                         <p className="text-[10px] text-slate-400 mt-3 font-bold text-center uppercase tracking-widest">
-                                            참조 이미지 (메뉴판/영수증 등)
+                                            
+                                            참고 이미지·영수증
                                         </p>
                                     </Card>
                                 )}
                                 <Card className="p-6 bg-slate-900 border-none">
                                     <h4 className="flex items-center gap-2 font-black text-white text-sm uppercase tracking-tight mb-4">
-                                        <Info className="w-4 h-4 text-slate-400" /> 감사인 최종 판정
+                                        <Info className="w-4 h-4 text-slate-400" />  감사 담당자 검토 결과
                                     </h4>
                                     <div className="space-y-3">
                                         <button
                                             onClick={() => handleAddScenarioClick(selectedIssue.id)}
                                             className="w-full py-3 bg-blue-600 text-white text-[11px] font-black uppercase rounded-xl hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
                                         >
-                                            <PlusCircle className="w-4 h-4" /> 시나리오 반영 (Learning)
+                                            <PlusCircle className="w-4 h-4" />  점검 기준에 추가
                                         </button>
                                         <button
                                             onClick={() => handleDismiss(selectedIssue.id)}
                                             className="w-full py-3 bg-slate-800 text-slate-300 text-[11px] font-black uppercase rounded-xl hover:bg-slate-700 transition-all flex items-center justify-center gap-2"
                                         >
-                                            <XCircle className="w-4 h-4" /> 발견 사항 기각 (Dismiss)
+                                            <XCircle className="w-4 h-4" />  검토 목록에서 제외
                                         </button>
                                         <button
                                             onClick={() => handleSendEmail(selectedIssue)}
                                             className="w-full py-3 bg-indigo-600 text-white text-[11px] font-black uppercase rounded-xl hover:bg-indigo-700 transition-all flex items-center justify-center gap-2 mt-4"
                                         >
-                                            <Mail className="w-4 h-4" /> 담당자 소명 요청 (Email)
+                                            <Mail className="w-4 h-4" />  소명 요청 메일 작성
                                         </button>
                                     </div>
                                 </Card>
@@ -382,15 +385,15 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-200">
                                 <AutoSaveEditor
-                                    title="감사인 검토 의견 (Review Note)"
+                                    title="감사 담당자 의견"
                                     initialValue={selectedIssue.manager_comment || ""}
-                                    placeholder="감사인의 검토 의견을 입력하세요. (자동 저장됨)"
+                                    placeholder="검토 의견을 적어 주세요. 자동으로 저장됩니다."
                                     onSave={async (val) => safeInvoke('update_audit_issue_field', { id: selectedIssue.id, field: 'manager_comment', value: val })}
                                 />
                                 <AutoSaveEditor
-                                    title="리스크 경감 계획 (Action Plan)"
+                                    title="개선 계획"
                                     initialValue={selectedIssue.remediation_plan || ""}
-                                    placeholder="구체적인 개선 계획을 입력하세요. (자동 저장됨)"
+                                    placeholder="개선할 내용과 일정을 적어 주세요. 자동으로 저장됩니다."
                                     onSave={async (val) => safeInvoke('update_audit_issue_field', { id: selectedIssue.id, field: 'remediation_plan', value: val })}
                                 />
                             </div>
@@ -399,26 +402,19 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                 ) : (
                     <div className="flex-1 flex flex-col items-center justify-center p-20 text-center bg-white/50">
                         <Search size={80} className="text-slate-200 mb-8" />
-                        <h3 className="text-2xl font-black text-slate-800 tracking-tight uppercase italic">정밀 조사 대기 중</h3>
-                        <p className="text-sm text-slate-400 font-medium">좌측 리스트에서 발견 사항을 선택하여 상세 내용을 확인하세요.</p>
+                        <h3 className="text-2xl font-black text-slate-800 tracking-tight uppercase italic">항목을 선택해 주세요</h3>
+                        <p className="text-sm text-slate-400 font-medium">왼쪽 목록에서 항목을 고르면 상세 내용을 볼 수 있습니다.</p>
                     </div>
                 )}
             </div>
 
-            <div className="w-[80px] border-l border-slate-200 bg-white flex flex-col items-center py-8 gap-10">
-                <div className="flex flex-col items-center gap-1 group cursor-help">
-                    <span className="text-[10px] font-black text-slate-400 uppercase rotate-90 my-6 text-center">신뢰도 점수</span>
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-sm border-2 ${stats.score < 70 ? 'border-red-500 text-red-500' : 'border-blue-600 text-blue-600'}`}>
-                        {stats.score}
-                    </div>
-                </div>
-            </div>
+            
 
             {showCatModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
                     <Card className="w-full max-w-lg shadow-2xl border-none animate-in zoom-in-95 duration-200">
                         <div className="p-6 border-b border-slate-100 flex justify-between items-center text-slate-900 font-bold">
-                            <span>시나리오 카테고리 설정</span>
+                            <span>점검 기준의 업무 영역</span>
                             <button onClick={() => setShowCatModal(false)}><XCircle size={20} /></button>
                         </div>
                         <div className="p-8 space-y-6">
@@ -442,7 +438,7 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                             {modalData.category === 'CUSTOM' && (
                                 <input
                                     type="text"
-                                    placeholder="분류명 입력..."
+                                    placeholder="업무 영역 이름"
                                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 font-bold text-slate-700 outline-none"
                                     value={modalData.custom}
                                     onChange={e => setModalData({ ...modalData, custom: e.target.value.toUpperCase() })}
@@ -452,7 +448,8 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                                 onClick={submitToScenario}
                                 className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-black transition-all"
                             >
-                                CONFIRM & ADD
+                                
+                                확인하고 추가
                             </button>
                         </div>
                     </Card>
@@ -471,8 +468,8 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                                     <FileText className="w-6 h-6 text-blue-600" />
                                 </div>
                                 <div>
-                                    <h2 className="text-xl font-black text-slate-900 tracking-tighter uppercase">경영진 요약 보고 (Executive Summary)</h2>
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">AuditFlow Dynamic Assurance System</p>
+                                    <h2 className="text-xl font-black text-slate-900 tracking-tighter uppercase">보고 내용 요약</h2>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">AuditFlow 감사 업무 지원</p>
                                 </div>
                             </div>
                             <button onClick={() => setShowSummaryModal(false)} className="hover:bg-slate-100 p-2 rounded-full transition-colors"><XCircle size={28} className="text-slate-300 hover:text-slate-500" /></button>
@@ -481,14 +478,7 @@ export default function AnalysisResult({ onBack }: { onBack: () => void }) {
                             <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm font-medium text-slate-700 leading-[1.8] whitespace-pre-wrap text-sm">
                                 {aiSummary}
                             </div>
-                            <div className="mt-8 flex gap-5 px-1">
-                                <div className="flex items-center gap-1.5 text-[10px] font-black text-slate-300 uppercase tracking-widest">
-                                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> 시스템 검증 완료
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[10px] font-black text-slate-300 uppercase tracking-widest">
-                                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500" /> 보안 감사 규정 준수
-                                </div>
-                            </div>
+                            
                         </div>
                         <div className="p-8 bg-white border-t border-slate-100 flex justify-end gap-3 relative z-10">
                             <button
@@ -527,13 +517,13 @@ const AutoSaveEditor = ({ title, initialValue, onSave, placeholder }: { title: s
                     {status === 'saving' && (
                         <>
                             <Loader2 className="w-3 h-3 animate-spin text-blue-500" />
-                            <span className="text-[10px] text-blue-500 font-bold uppercase tracking-wider">Saving...</span>
+                            <span className="text-[10px] text-blue-500 font-bold uppercase tracking-wider">저장하고 있습니다.</span>
                         </>
                     )}
                     {status === 'saved' && (
                         <>
                             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            <span className="text-[10px] text-emerald-600 font-bold uppercase tracking-wider">Saved</span>
+                            <span className="text-[10px] text-emerald-600 font-bold uppercase tracking-wider">저장했습니다.</span>
                         </>
                     )}
                     {status === 'modified' && (

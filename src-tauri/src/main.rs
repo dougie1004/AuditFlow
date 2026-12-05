@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod config;
+mod runtime_profile;
+mod reporting;
+mod auto_intake;
 
 mod models;
 mod database;
@@ -62,15 +65,40 @@ fn load_permanent_config() -> Result<(), String> {
 }
 
 fn main() {
-    dotenvy::dotenv_override().ok();
-    
+    let profile = runtime_profile::parse_test_profile(&std::env::args().skip(1).collect::<Vec<_>>())
+        .unwrap_or_else(|error| { eprintln!("{}", error); std::process::exit(2) });
+    let test_mode = profile.is_some();
+    let mut context = tauri::generate_context!();
+    if let Some(id) = profile {
+        context.config_mut().identifier = format!("com.auditflow.test.{}", id.simple());
+        for window in &mut context.config_mut().app.windows {
+            window.title = format!("AuditFlow 시험 전용 · {}", &id.simple().to_string()[..8]);
+        }
+        // Test profiles never inherit a credential from the workspace or parent process.
+        std::env::remove_var("GEMINI_API_KEY");
+    } else {
+        dotenvy::dotenv_override().ok();
+    }
+
     // [CRITICAL] Load permanent config FIRST
     load_permanent_config().ok();
     
     tauri::Builder::default()
-        .setup(|app| {
+        .setup(move |app| {
             let handle = app.handle();
+            if test_mode && !handle.config().identifier.starts_with("com.auditflow.test.") {
+                return Err("시험 저장 공간 분리를 확인하지 못했습니다.".into());
+            }
             initialize_database(handle)?;
+            if test_mode {
+                let dir = handle.path().app_data_dir()?;
+                fs::write(dir.join("test-profile.json"), serde_json::to_vec_pretty(&serde_json::json!({
+                    "identifier": handle.config().identifier,
+                    "database": dir.join("audit_data_v4.db"),
+                    "mode": "isolated shipping-executable validation"
+                }))?)?;
+            }
+            auto_intake::start(handle.clone())?;
             
             // [API KEY INJECTION] Load persistent key from settings table
             let db_path = handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
@@ -92,6 +120,11 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
+            auto_intake::get_auto_intake_status,
+            auto_intake::configure_auto_intake,
+            auto_intake::pause_auto_intake,
+            auto_intake::disconnect_auto_intake,
+            auto_intake::retry_auto_intake_job,
             commands::get_dashboard_summary,
             commands::get_all_scenarios,
             commands::get_files_by_type,
@@ -130,6 +163,7 @@ fn main() {
             commands::get_scenario_categories,
             commands::ask_ai_assistant,
             commands::generate_professional_report,
+            commands::get_latest_professional_report,
             commands::add_audit_universe_entity,
             commands::update_risk_assessment,
             commands::get_audit_universe,
@@ -205,8 +239,8 @@ fn main() {
                 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
                 
                 window.dialog()
-                    .message("작업 중인 데이터가 유실될 수 있습니다. 정말 프로그램을 종료하시겠습니까?")
-                    .title("애플리케이션 종료")
+                    .message("앱을 종료할까요? 저장하지 않은 내용은 사라질 수 있습니다.")
+                    .title("앱 종료")
                     .kind(MessageDialogKind::Warning)
                     .buttons(MessageDialogButtons::OkCancelCustom("종료하기".to_string(), "취소".to_string()))
                     .show(move |result| {
@@ -216,6 +250,6 @@ fn main() {
                     });
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }
