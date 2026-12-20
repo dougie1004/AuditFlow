@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "github-auditflow": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ]
+    },
+    "sqlite-auditflow": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-server-sqlite",
+        "c:\\Users\\user\\.gemini\\antigravity\\playground\\AuditFlow\\mcp_readonly\\audit_data_v4_readonly.db"
+      ]
+    }
+  }
+}

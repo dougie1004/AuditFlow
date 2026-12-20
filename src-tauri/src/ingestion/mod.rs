@@ -21,3 +21,5 @@ impl IngestionService {
         events
     }
 }
+
+pub mod material;

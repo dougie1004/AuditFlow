@@ -72,16 +72,16 @@ const FinancialTrendPanel = ({ projectId }: FinancialTrendPanelProps) => {
             <div className="p-8 border-b border-white/5 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                 <div>
                     <h3 className="text-xl font-black text-white italic uppercase flex items-center gap-3">
-                        <TrendingUp className="text-emerald-500" size={24} /> 다년도 재무 트렌드 분석
+                        <TrendingUp className="text-emerald-500" size={24} />  연도별 재무 추이
                     </h3>
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Multi-Year Financial Engine v1.0 · 계정 클릭 시 연도별 세부 내역 확인</p>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">계정을 누르면 연도별 금액을 볼 수 있습니다.</p>
                 </div>
                 <div className="flex items-center gap-4 w-full md:w-auto">
                     <div className="relative flex-1 md:w-64">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
                         <input
                             type="text"
-                            placeholder="계정 과목 검색..."
+                            placeholder="계정 이름 검색"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full bg-black/40 border border-white/10 rounded-2xl py-2.5 pl-12 pr-4 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-emerald-500/50 transition-all placeholder:text-slate-600"
@@ -97,7 +97,7 @@ const FinancialTrendPanel = ({ projectId }: FinancialTrendPanelProps) => {
             {error && (
                 <div className="p-12 text-center">
                     <AlertCircle className="text-rose-500 mx-auto mb-4" size={48} />
-                    <p className="text-sm font-bold text-rose-400">데이터 로드 실패</p>
+                    <p className="text-sm font-bold text-rose-400">자료를 불러오지 못했습니다.</p>
                     <p className="text-[10px] text-slate-500 mt-2 uppercase">{error}</p>
                 </div>
             )}
@@ -105,8 +105,8 @@ const FinancialTrendPanel = ({ projectId }: FinancialTrendPanelProps) => {
             {!isLoading && trends.length === 0 && !error && (
                 <div className="p-20 text-center opacity-40">
                     <Activity className="mx-auto mb-6 text-slate-500" size={48} />
-                    <p className="text-xs font-black uppercase tracking-[0.2em]">분석 가능한 시계열 데이터가 없습니다.</p>
-                    <p className="text-[10px] text-slate-600 mt-2">최소 2년 이상의 원장 데이터가 필요합니다.</p>
+                    <p className="text-xs font-black uppercase tracking-[0.2em]">기간별로 비교할 자료가 없습니다.</p>
+                    <p className="text-[10px] text-slate-600 mt-2">연도별로 비교하려면 2개 연도 이상의 원장이 필요합니다.</p>
                 </div>
             )}
 
@@ -123,7 +123,7 @@ const FinancialTrendPanel = ({ projectId }: FinancialTrendPanelProps) => {
                                         <Activity size={16} />
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Max Variance</p>
+                                        <p className="text-[8px] font-black text-slate-500 uppercase tracking-widest">가장 큰 변동률</p>
                                         <p className="text-sm font-black text-emerald-400">{formatPercent(item.max_abs_yoy)}</p>
                                     </div>
                                 </div>
@@ -141,7 +141,7 @@ const FinancialTrendPanel = ({ projectId }: FinancialTrendPanelProps) => {
                                         </AreaChart>
                                     </ResponsiveContainer>
                                 </div>
-                                <p className="text-[9px] text-slate-600 mt-2 font-bold uppercase tracking-widest text-center">클릭하여 세부 내역 보기</p>
+                                <p className="text-[9px] text-slate-600 mt-2 font-bold uppercase tracking-widest text-center">누르면 상세 내역을 볼 수 있습니다.</p>
                             </div>
                         ))}
                     </div>
@@ -153,10 +153,10 @@ const FinancialTrendPanel = ({ projectId }: FinancialTrendPanelProps) => {
                         <thead>
                             <tr className="border-b border-white/5 bg-white/5">
                                 <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest w-8"></th>
-                                <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">계정 과목 (Account Name)</th>
-                                <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">트렌드 스파크라인</th>
-                                <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">최근 잔액 (Latest)</th>
-                                <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">YoY 변동률</th>
+                                <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">계정 이름</th>
+                                <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">금액 변화</th>
+                                <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">최근 잔액</th>
+                                <th className="p-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">전년 대비 변동률</th>
                             </tr>
                         </thead>
                         <tbody>

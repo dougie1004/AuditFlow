@@ -1,3 +1,4 @@
+import { plainAuditText } from '../lib/audit-language';
 import { useState, useEffect } from "react";
 import { safeInvoke, safeListen } from "../lib/tauri-bridge";
 import {
@@ -81,17 +82,18 @@ export default function ProcessMonitoring() {
                 <div className="space-y-2">
                     <div className="flex items-center gap-2">
                         <GitBranch className="text-blue-500 w-5 h-5" />
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">Advanced Process Mining Eng.</span>
+                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">업무 처리 이력 확인</span>
                     </div>
-                    <h1 className="text-4xl font-black text-white tracking-tighter">AI 프로세스 마이닝 & 이상 탐지</h1>
-                    <p className="text-slate-500 font-medium">ERP/SCM 로그를 분석하여 프로세스 우회, 승인 절차 위반 등 부정한 거래 패턴을 디지털 트레이싱 합니다.</p>
+                    <h1 className="text-4xl font-black text-white tracking-tighter">업무 절차 점검</h1>
+                    <p className="text-slate-500 font-medium">업무 처리 기록을 시간순으로 살펴보고 승인 누락이나 순서가 바뀐 부분을 찾습니다.</p>
                 </div>
                 <div className="flex gap-4">
                     <button
                         onClick={generateMock}
                         className="bg-white/5 border border-white/10 text-white px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-white/10 transition-all active:scale-95"
                     >
-                        SAMPLE DATA GENERATE
+                        
+                        예시 자료 만들기
                     </button>
                     <button
                         onClick={runAnalysis}
@@ -99,7 +101,7 @@ export default function ProcessMonitoring() {
                         className="bg-blue-600 text-white px-10 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-900/40 disabled:opacity-50 active:scale-95 flex items-center gap-2"
                     >
                         {isAnalyzing ? <Cpu className="animate-spin w-4 h-4" /> : <Activity className="w-4 h-4" />}
-                        {isAnalyzing ? "ANALYZING LOGS..." : "START PROCESS MINING"}
+                        {isAnalyzing ? "업무 기록을 점검하고 있습니다." : "업무 처리 순서 점검하기"}
                     </button>
                 </div>
             </header>
@@ -112,7 +114,7 @@ export default function ProcessMonitoring() {
                     </div>
                     <div className="w-full max-w-xl space-y-4">
                         <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-blue-400">
-                            <span>Tracing Event Chains...</span>
+                            <span>업무 처리 순서를 확인하고 있습니다.</span>
                             <span>{progress}%</span>
                         </div>
                         <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
@@ -127,10 +129,10 @@ export default function ProcessMonitoring() {
                     {/* Metrics */}
                     <div className="lg:col-span-1 space-y-6">
                         {[
-                            { label: "Detected Violations", value: result.violation_count, color: "text-rose-500", icon: <ShieldAlert /> },
-                            { label: "Total Event Nodes", value: result.total_nodes, color: "text-white", icon: <GitBranch /> },
-                            { label: "Connected Flows", value: result.total_edges, color: "text-blue-400", icon: <Share2 /> },
-                            { label: "Avg Throughput", value: result.throughput_avg, color: "text-emerald-400", icon: <Monitor /> }
+                            { label: "확인이 필요한 항목", value: result.violation_count, color: "text-rose-500", icon: <ShieldAlert /> },
+                            { label: "전체 처리 기록", value: result.total_nodes, color: "text-white", icon: <GitBranch /> },
+                            { label: "연결된 처리 단계", value: result.total_edges, color: "text-blue-400", icon: <Share2 /> },
+                            { label: "평균 처리량", value: result.throughput_avg, color: "text-emerald-400", icon: <Monitor /> }
                         ].map((m, i) => (
                             <div key={i} className="bg-white/5 border border-white/10 p-6 rounded-3xl">
                                 <div className="flex justify-between items-start mb-4">
@@ -146,10 +148,10 @@ export default function ProcessMonitoring() {
                     <div className="lg:col-span-3 bg-white/5 border border-white/10 rounded-[32px] overflow-hidden flex flex-col">
                         <div className="p-8 border-b border-white/10 flex justify-between items-center bg-white/5">
                             <h3 className="text-xl font-black text-white flex items-center gap-3">
-                                <AlertCircle className="text-rose-500" /> 이상 관리 지점 분석 결과
+                                <AlertCircle className="text-rose-500" />  추가로 확인할 처리 단계
                             </h3>
                             <button className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-white transition-colors">
-                                <Terminal size={14} /> View Raw Trace
+                                <Terminal size={14} />  원본 기록 보기
                             </button>
                         </div>
                         <div className="p-8 space-y-4 overflow-y-auto max-h-[600px] custom-scrollbar">
@@ -162,9 +164,9 @@ export default function ProcessMonitoring() {
                                         </div>
                                         <span className="text-[10px] font-bold text-slate-500 font-mono">{v.timestamp}</span>
                                     </div>
-                                    <p className="text-sm font-bold text-slate-200 leading-relaxed mb-6">{v.description}</p>
+                                    <p className="text-sm font-bold text-slate-200 leading-relaxed mb-6">{plainAuditText(v.description)}</p>
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest mr-2">Trace Chain:</span>
+                                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest mr-2">처리 순서:</span>
                                         {v.affected_nodes.map((node, idx) => (
                                             <div key={idx} className="flex items-center gap-2">
                                                 <span className="bg-slate-900 border border-white/10 px-3 py-1.5 rounded-lg text-[10px] font-bold text-slate-400 group-hover:text-blue-400 transition-colors">
@@ -187,8 +189,8 @@ export default function ProcessMonitoring() {
                         <Monitor size={80} />
                     </div>
                     <div className="text-center space-y-2">
-                        <h3 className="text-2xl font-black text-white">동작 대기 중...</h3>
-                        <p className="text-slate-500 font-medium">실시간 ERP 데이터를 분석하거나 샘플 데이터를 생성하여 시작하세요.</p>
+                        <h3 className="text-2xl font-black text-white">아직 분석한 자료가 없습니다.</h3>
+                        <p className="text-slate-500 font-medium">업무 기록을 불러오거나 예시 자료로 시작해 보세요.</p>
                     </div>
                 </div>
             )}
@@ -196,7 +198,7 @@ export default function ProcessMonitoring() {
             {mockFiles.length > 0 && !result && !isAnalyzing && (
                 <div className="bg-white/5 border border-white/10 rounded-[32px] p-8 space-y-6">
                     <h3 className="text-xl font-black text-white flex items-center gap-3">
-                        <Database className="text-blue-500" /> 준비된 로그 데이터 ({mockFiles.length}건)
+                        <Database className="text-blue-500" /> 등록된 업무 기록 ({mockFiles.length}건)
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {mockFiles.map((file, i) => (

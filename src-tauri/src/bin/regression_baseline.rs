@@ -1,8 +1,12 @@
+#[path = "../reporting.rs"]
+mod reporting;
 use rusqlite::{params, Connection};
 use std::path::PathBuf;
 
 #[path = "../database.rs"]
 mod database;
+#[path = "../auto_intake.rs"]
+mod auto_intake;
 
 #[path = "../models.rs"]
 mod models;
@@ -524,7 +528,7 @@ async fn main() {
             expected_json["scenario_results"],
             "Scenario results detail mismatch!"
         );
-        println!(">>> [REGRESSION] PASS: 100% Identical to Baseline v2!");
+        println!(">>> [REGRESSION] PASS: 100% Identical to Baseline v3!");
     }
 
     // Cleanup

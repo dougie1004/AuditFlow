@@ -1,3 +1,5 @@
+const PLAIN_KOREAN_STYLE: &str = include_str!("../../src/content/writing-style.ko.txt");
+
 use serde_json::{Value, json};
 use reqwest::Client;
 pub use crate::file_utils::extract_json;
@@ -128,7 +130,7 @@ pub async fn call_gemini_api(data: String, system_prompt: &str) -> Result<Value,
     let url = format!("{}/v1/models/{}:generateContent", cfg.base_url.trim_end_matches('/'), model);
     
     let truncated_data = if data.len() > 500_000 { &data[..500_000] } else { &data };
-    let prompt = format!("{}\n\n[TARGET DATA]:\n{}", system_prompt, truncated_data);
+    let prompt = format!("{}\n\n{}\n\n[TARGET DATA]:\n{}", system_prompt, PLAIN_KOREAN_STYLE, truncated_data);
     
     let body = json!({
         "contents": [{ "parts": [{ "text": prompt }] }],
@@ -168,6 +170,7 @@ pub async fn call_gemini_api(data: String, system_prompt: &str) -> Result<Value,
 }
 
 pub async fn call_gemini_direct(prompt: &str) -> Result<String, String> {
+    let prompt = format!("{}\n\n{}", prompt, PLAIN_KOREAN_STYLE);
     let cfg = AiConfig::from_env()?;
     let model = choose_model(&cfg, TaskType::Report);
     
@@ -217,7 +220,7 @@ pub async fn call_gemini_chat(message: String, system_prompt: &str) -> Result<St
 
     let url = format!("{}/v1/models/{}:generateContent", cfg.base_url.trim_end_matches('/'), model);
     
-    let prompt = format!("System context: {}\n\nUser: {}", system_prompt, message);
+    let prompt = format!("System context: {}\n\n{}\n\nUser: {}", system_prompt, PLAIN_KOREAN_STYLE, message);
     let body = json!({
         "contents": [{ "parts": [{ "text": prompt }] }],
         "generationConfig": { "temperature": 0.5, "topP": 0.9 },

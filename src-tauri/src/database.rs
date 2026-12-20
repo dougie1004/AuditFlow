@@ -321,6 +321,9 @@ pub fn initialize_database(app_handle: &AppHandle) -> Result<(), String> {
 
     println!(">>> [INIT] Audit Memory Layer Initialized.");
 
+    crate::reporting::initialize_reports(&conn)?;
+    crate::auto_intake::initialize(&conn)?;
+
     // [PHASE 5] Audit Session & Review Loop
     // conn.execute("DROP TABLE IF EXISTS review_item", params![]).ok();
     // conn.execute("DROP TABLE IF EXISTS audit_session", params![]).ok();

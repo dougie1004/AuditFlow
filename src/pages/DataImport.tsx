@@ -34,23 +34,25 @@ const Checkbox = ({ checked, onChange }: { checked: boolean; onChange: () => voi
 // --- AI 분석 시뮬레이션 오버레이 ---
 const AnalysisOverlay = ({ isOpen, onClose, selectedFileIds, onComplete, projectType, enableMasking }: { isOpen: boolean; onClose: () => void; selectedFileIds: number[]; onComplete: () => void; projectType: string; enableMasking: boolean }) => {
     const [logs, setLogs] = useState<string[]>([]);
+    const [analysisError, setAnalysisError] = useState<string | null>(null);
     const [riskyFindings, setRiskyFindings] = useState<any[]>([]);
     const [progress, setProgress] = useState(0);
     const [step, setStep] = useState(0);
     const scrollRef = useRef<HTMLDivElement>(null);
 
     const steps = [
-        "데이터 무결성 검증 및 포맷 확인",
-        "비정형 텍스트 추출 (OCR/Parsing)",
-        "Generative AI Intelligence Core 파이프라인 연결",
-        "감사 시나리오 매핑 중...",
-        "부정 징후 패턴 매칭 및 스코어링",
-        "최종 리포트 생성 중"
+        "파일 형식과 내용을 확인하고 있습니다.",
+        "문서에서 내용을 읽고 있습니다.",
+        "AI 분석을 준비하고 있습니다.",
+        "적용할 점검 기준을 확인하고 있습니다.",
+        "거래를 비교하고 검토할 항목을 찾고 있습니다.",
+        "점검 결과를 정리하고 있습니다."
     ];
 
     useEffect(() => {
         if (!isOpen) {
             setLogs([]);
+            setAnalysisError(null);
             setProgress(0);
             setStep(0);
             return;
@@ -93,6 +95,7 @@ const AnalysisOverlay = ({ isOpen, onClose, selectedFileIds, onComplete, project
                 }
             } catch (err) {
                 setLogs(prev => [...prev, `[ERROR] 분석 중 치명적 오류: ${err}`]);
+                setAnalysisError("점검을 마치지 못했습니다. 잠시 후 다시 시도해 주세요.");
                 console.error("Analysis Error:", err);
                 setTimeout(() => onClose(), 3000);
             }
@@ -125,9 +128,9 @@ const AnalysisOverlay = ({ isOpen, onClose, selectedFileIds, onComplete, project
                             <BrainCircuit className="w-8 h-8 text-blue-400 relative z-10 animate-pulse" />
                         </div>
                         <div>
-                            <h2 className="text-xl font-bold text-white tracking-tight">AI 정밀 실사 엔진 가동 중</h2>
+                            <h2 className="text-xl font-bold text-white tracking-tight">자료를 점검하고 있습니다.</h2>
                             <p className="text-slate-400 text-sm">
-                                {selectedFileIds.length > 0 ? `선택된 ${selectedFileIds.length}개 파일 증분 분석 중` : `총 ${selectedFileIds.length}개 파일 전체 분석 중`}
+                                {selectedFileIds.length > 0 ? `선택한 파일 ${selectedFileIds.length}개 점검 중` : "프로젝트 자료 점검 중"}
                                 : {progress.toFixed(0)}%
                             </p>
                         </div>
@@ -139,40 +142,7 @@ const AnalysisOverlay = ({ isOpen, onClose, selectedFileIds, onComplete, project
                         <div className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 to-purple-500 transition-all duration-300 ease-out" style={{ width: `${progress}%` }} />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div className="space-y-4">
-                            <h3 className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Process Steps</h3>
-                            {steps.map((s, idx) => (
-                                <div key={idx} className={`flex items-center gap-3 text-sm ${idx <= step ? 'text-blue-400' : 'text-slate-600'}`}>
-                                    {idx < step ? <CheckCircle className="w-4 h-4 text-emerald-500" /> : idx === step ? <Loader2 className="w-4 h-4 animate-spin" /> : <div className="w-4 h-4 rounded-full border border-slate-700" />}
-                                    <span className={idx === step ? "font-bold animate-pulse" : ""}>{s}</span>
-                                </div>
-                            ))}
-                        </div>
-
-                        <div className="bg-slate-900 rounded-lg p-4 font-mono text-xs border border-slate-800 h-48 flex flex-col relative">
-                            <div className="flex items-center gap-2 text-slate-500 border-b border-slate-800 pb-2 mb-2">
-                                <Terminal className="w-3 h-3" />
-                                <span>AuditFlow 분석 로그</span>
-                            </div>
-                            <div ref={scrollRef} className="overflow-y-auto flex-1 space-y-1 text-slate-300">
-                                {riskyFindings.length > 0 && (
-                                    <div className="mb-4 space-y-2">
-                                        <p className="text-[10px] text-rose-500 font-black uppercase tracking-widest border-b border-rose-500/20 pb-1">⚠️ High Risk Alerts Detected</p>
-                                        {riskyFindings.map((rf, idx) => (
-                                            <div key={idx} className="bg-rose-500/10 border border-rose-500/20 p-2 rounded text-[10px] text-rose-400 font-bold">
-                                                [{rf.file_name}] {rf.title}
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                                {logs.map((log, i) => (
-                                    <div key={i} className="opacity-80 font-mono text-[10px]">&gt; {log}</div>
-                                ))}
-                                <div className="animate-pulse text-blue-500">&gt; _</div>
-                            </div>
-                        </div>
-                    </div>
+                    <p role="status" className="text-sm text-slate-300">{analysisError || (progress >= 100 ? "점검을 마쳤습니다." : "자료를 점검하고 있습니다. 잠시만 기다려 주세요.")}</p>
                 </div>
             </div>
         </div>
@@ -205,7 +175,7 @@ const PreviewModal = ({ isOpen, onClose, fileName, data, onViewAll, isFullData, 
                         {piiCount > 0 && (
                             <div className="flex items-center gap-1.5 mt-1">
                                 <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-                                <span className="text-[11px] text-amber-600 font-bold uppercase tracking-tight">민감 정보 {piiCount}건 탐지됨</span>
+                                <span className="text-[11px] text-amber-600 font-bold uppercase tracking-tight">개인정보 {piiCount}건 확인 필요</span>
                             </div>
                         )}
                     </div>
@@ -215,14 +185,16 @@ const PreviewModal = ({ isOpen, onClose, fileName, data, onViewAll, isFullData, 
                             onClick={() => onToggleMasking(false)}
                             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${!isMasked ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}
                         >
-                            원본 데이터 (Original)
+                            
+                            원본 자료
                         </button>
                         <button
                             onClick={() => onToggleMasking(true)}
                             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${isMasked ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}
                         >
                             <Lock className={`w-3 h-3 ${isMasked ? 'text-white' : 'text-slate-400'}`} />
-                            비식별화 데이터 (Anonymized)
+                            
+                            개인정보를 가린 자료
                         </button>
                     </div>
 
@@ -245,11 +217,11 @@ const PreviewModal = ({ isOpen, onClose, fileName, data, onViewAll, isFullData, 
                             ))}
                         </tbody>
                     </table>
-                    {(!data || data.length === 0) && <div className="p-10 text-center text-slate-400">데이터를 불러올 수 없거나 비어있습니다.</div>}
+                    {(!data || data.length === 0) && <div className="p-10 text-center text-slate-400">내용을 불러오지 못했거나 파일이 비어 있습니다.</div>}
                 </div>
                 <div className="p-4 border-t border-white/5 bg-black/20 flex justify-between items-center">
                     <div className="text-xs text-slate-500 font-medium">
-                        총 {data.length}개 행 표시 중
+                        총 {data.length}행 표시 중
                     </div>
                     <div className="flex gap-2">
                         {!isFullData && data.length >= 50 && (
@@ -257,7 +229,8 @@ const PreviewModal = ({ isOpen, onClose, fileName, data, onViewAll, isFullData, 
                                 onClick={onViewAll}
                                 className="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-blue-900/40"
                             >
-                                전수 데이터 보기 (모두 로드)
+                                
+                                전체 내용 불러오기
                             </button>
                         )}
                         <button onClick={onClose} className="px-5 py-2 bg-white/5 border border-white/10 text-white rounded-lg hover:bg-white/10 font-bold text-xs uppercase tracking-widest transition-colors">닫기</button>
@@ -303,7 +276,7 @@ export default function DataImport() {
             else setFiles([]);
             setSelectedIds(new Set());
         } catch (err) {
-            console.error("목록 로드 실패:", err);
+            console.error("파일 목록을 불러오지 못했습니다:", err);
             setFiles([]);
         }
     }, [activeProject, projectType]);
@@ -390,7 +363,7 @@ export default function DataImport() {
             setIsFullPreview(limit === 0);
             setIsPreviewMasked(masked || false);
             setPreviewOpen(true);
-        } catch (err) { alert("미리보기 실패: " + err); }
+        } catch (err) { alert("미리보기를 불러오지 못했습니다: " + err); }
     };
 
     const handleTogglePreviewMasking = (masked: boolean) => {
@@ -417,10 +390,10 @@ export default function DataImport() {
                         <div className="absolute top-0 left-0 w-1 h-full bg-amber-500"></div>
                         <ShieldAlert className="w-10 h-10 text-amber-500 flex-shrink-0" />
                         <div>
-                            <p className="text-[10px] font-bold text-amber-500 uppercase tracking-widest leading-none mb-1">Security Alert</p>
+                            <p className="text-[10px] font-bold text-amber-500 uppercase tracking-widest leading-none mb-1">개인정보 확인</p>
                             <h4 className="font-bold text-sm mb-0.5 truncate">{noti.name}</h4>
                             <p className="text-xs text-slate-400">
-                                <span className="text-white font-bold">{noti.count}개</span>의 민감 정보(카드/성명/조합형 등)가 탐지되었습니다. <span className="text-blue-400 font-bold underline">비식별화 모드</span>가 권장됩니다.
+                                이름·카드번호 등 개인정보 <span className="text-white font-bold">{noti.count}건</span>을 찾았습니다. <span className="text-blue-400 font-bold underline">개인정보 가리기</span>를 적용한 뒤 분석해 주세요.
                             </p>
                         </div>
                         <button onClick={() => setPiiNotifications(prev => prev.filter(n => n.id !== noti.id))} className="absolute top-2 right-2 p-1 hover:bg-slate-800 rounded-lg text-slate-500">
@@ -456,13 +429,13 @@ export default function DataImport() {
 
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-8 md:p-10 bg-white/5 rounded-[40px] shadow-2xl border border-white/10">
                 <div className="space-y-2">
-                    <h1 className="text-3xl md:text-4xl font-black text-white tracking-tighter uppercase italic">실사 데이터 업로드 <span className="text-blue-500">.</span></h1>
-                    <p className="text-sm md:text-base text-slate-400 font-medium">데이터 무결성 검증 및 Generative AI Intelligence Core 파이프라인 연결</p>
+                    <h1 className="text-3xl md:text-4xl font-black text-white tracking-tighter uppercase italic">자료 올리기 <span className="text-blue-500">.</span></h1>
+                    <p className="text-sm md:text-base text-slate-400 font-medium">분석할 파일을 올리고 내용을 확인하세요.</p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2 md:gap-4 w-full md:w-auto">
                     <button onClick={handleUpload} disabled={isLoading} className="flex items-center justify-center gap-3 bg-white text-black px-12 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] hover:bg-slate-100 transition-all shadow-2xl disabled:opacity-70 active:scale-95 w-full md:w-auto cursor-pointer">
                         {isLoading ? <Loader2 className="animate-spin w-5 h-5" /> : <Upload className="w-5 h-5" />}
-                        <span className="whitespace-nowrap">{isLoading ? "업로드 중..." : "데이터 업로드"}</span>
+                        <span className="whitespace-nowrap">{isLoading ? "업로드 중..." : "파일 올리기"}</span>
                     </button>
                 </div>
             </div>
@@ -472,7 +445,7 @@ export default function DataImport() {
                     <div className="flex items-center gap-3">
                         <Checkbox checked={files.length > 0 && selectedIds.size === files.length} onChange={toggleSelectAll} />
                         <h2 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                            현황: {files.length} 자산 / {selectedIds.size} 선택됨
+                            현황: {files.length}  개 파일 / {selectedIds.size} 선택됨
                         </h2>
                     </div>
                     {selectedIds.size > 0 && (
@@ -486,11 +459,11 @@ export default function DataImport() {
                     <table className="w-full text-left border-collapse min-w-[600px]">
                         <thead>
                             <tr className="bg-[#0B1221] text-slate-500 text-[10px] uppercase font-black tracking-widest border-b border-white/5">
-                                <th className="p-4 pl-8 w-12 text-center">ID</th>
-                                <th className="p-4">FILE IDENTIFIER</th>
-                                <th className="p-4">EXT</th>
-                                <th className="p-4">PII SCAN</th>
-                                <th className="p-4 text-right pr-12">ACTIONS</th>
+                                <th className="p-4 pl-8 w-12 text-center">번호</th>
+                                <th className="p-4">파일 이름</th>
+                                <th className="p-4">파일 형식</th>
+                                <th className="p-4">개인정보 확인</th>
+                                <th className="p-4 text-right pr-12">작업</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -502,8 +475,8 @@ export default function DataImport() {
                                                 <Upload className="w-10 h-10 opacity-20" />
                                             </div>
                                             <div className="space-y-2">
-                                                <p className="text-xl font-black text-white italic uppercase tracking-wider">Storage is Empty</p>
-                                                <p className="text-sm font-medium opacity-60">No assets detected in the current audit scope.</p>
+                                                <p className="text-xl font-black text-white italic uppercase tracking-wider">아직 올린 자료가 없습니다.</p>
+                                                <p className="text-sm font-medium opacity-60">현재 프로젝트에 자료를 올려 주세요.</p>
                                             </div>
                                         </div>
                                     </td>
@@ -527,16 +500,16 @@ export default function DataImport() {
                                         </td>
                                         <td className="p-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">{file.file_name.split('.').pop()}</td>
                                         <td className="p-4">
-                                            <Badge variant={file.file_type.includes('비정형') ? 'warning' : 'blue'}>
+                                            <Badge variant={file.file_type.includes('문서·이메일 등') ? 'warning' : 'blue'}>
                                                 {file.file_type}
                                             </Badge>
                                         </td>
                                         <td className="p-4 text-right pr-12">
                                             <div className="flex justify-end gap-3 text-slate-500 scale-90">
-                                                <button onClick={() => handlePreview(file.file_path, file.file_name)} className="p-2 hover:text-blue-400 hover:bg-blue-400/10 rounded-xl transition-all" title="Review">
+                                                <button onClick={() => handlePreview(file.file_path, file.file_name)} className="p-2 hover:text-blue-400 hover:bg-blue-400/10 rounded-xl transition-all" title="내용 확인">
                                                     <Eye className="w-5 h-5" />
                                                 </button>
-                                                <button onClick={() => handleDeleteOne(file.id, file.file_name)} className="p-2 hover:text-rose-500 hover:bg-rose-500/10 rounded-xl transition-all" title="Delete">
+                                                <button onClick={() => handleDeleteOne(file.id, file.file_name)} className="p-2 hover:text-rose-500 hover:bg-rose-500/10 rounded-xl transition-all" title="삭제">
                                                     <Trash2 className="w-5 h-5" />
                                                 </button>
                                             </div>
@@ -556,10 +529,10 @@ export default function DataImport() {
                     </div>
                     <div className="flex-1 space-y-1">
                         <div className="flex items-center gap-3">
-                            <span className="font-black text-white uppercase tracking-tight text-lg italic">개인정보 보호 및 데이터 가명화</span>
-                            {enableMasking ? <Badge variant="blue">Secured</Badge> : <Badge variant="default">Exposed</Badge>}
+                            <span className="font-black text-white uppercase tracking-tight text-lg italic">개인정보 가리기</span>
+                            {enableMasking ? <Badge variant="blue">가림 적용</Badge> : <Badge variant="default">가림 미적용</Badge>}
                         </div>
-                        <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest leading-relaxed">분석 전 민감 정보(주민번호/연락처 등)를 가명으로 치환하여 보안을 강화합니다.</p>
+                        <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest leading-relaxed">분석하기 전에 주민번호·연락처 등 개인정보를 가려 주세요.</p>
                     </div>
                     <button
                         onClick={() => setEnableMasking(!enableMasking)}
@@ -577,7 +550,7 @@ export default function DataImport() {
                     className="flex items-center justify-center gap-4 bg-white text-black text-2xl font-black italic uppercase px-16 py-8 rounded-[40px] shadow-[0_20px_50px_rgba(255,255,255,0.1)] hover:shadow-[0_30px_80px_rgba(255,255,255,0.15)] hover:scale-[1.03] transition-all disabled:opacity-20 disabled:grayscale disabled:cursor-not-allowed active:scale-95 w-full md:max-w-4xl cursor-pointer"
                 >
                     <BrainCircuit className="w-8 h-8 text-blue-600" />
-                    <span>AI 실사 분석 코어 활성화 ({selectedIds.size})</span>
+                    <span>AI 분석 시작 ({selectedIds.size})</span>
                 </button>
             </div>
         </div>

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import AutoIntakePanel from '../components/AutoIntakePanel';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { safeInvoke } from '../lib/tauri-bridge';
+import { safeInvoke, isTauri, hasAuditBackend, isWorkflowTest } from '../lib/tauri-bridge';
 import { pickFiles } from '../services/fileService';
 import {
     Upload, Zap, Loader2,
@@ -43,6 +44,7 @@ interface UploadedFile {
     fullContent?: string;
     multiSheets?: SheetPreview[];
     activeSheetIdx: number;
+    persisted?: boolean;
 }
 
 export default function DataUpload() {
@@ -70,7 +72,9 @@ export default function DataUpload() {
     const step = state.uploadStep;
     const setStep = (val: number) => setState(s => ({ ...s, uploadStep: val }));
 
+    const uploadVersion = useRef(0);
     const [isIngesting, setIsIngesting] = useState(false);
+    const [ingestionError, setIngestionError] = useState<string | null>(null);
     const [ingestionStatus, setIngestionStatus] = useState<string | null>(null);
 
     const [selectedFileIdx, setSelectedFileIdx] = useState<number>(0);
@@ -98,15 +102,21 @@ export default function DataUpload() {
     }, [id, setActiveProject]);
 
     useEffect(() => {
+        let cancelled = false;
         const syncPreviews = async () => {
             if (uploadedFiles.length === 0) return;
 
             const updatedFiles = await Promise.all(uploadedFiles.map(async (file) => {
-                const preview: string[][] = await safeInvoke('get_file_preview', {
+                const res: string[][] = await safeInvoke('get_file_preview', {
                     filePath: file.path,
                     limit: 100,
                     enableMasking: isMasked
                 });
+
+                // Preserve existing client-side parsed preview in Web Mode if available
+                const preview = (!hasAuditBackend() && file.preview && file.preview.length > 0)
+                    ? file.preview
+                    : ((res && res.length > 0) ? res : (file.preview || []));
 
                 let multiSheets = file.multiSheets;
                 if (file.ext === 'xlsx' || file.ext === 'xls') {
@@ -114,19 +124,22 @@ export default function DataUpload() {
                         filePath: file.path,
                         enableMasking: isMasked
                     });
-                    multiSheets = sheetDetails.map(s => ({
-                        name: s.name,
-                        data: s.data.length > 0 ? s.data : [["Empty Sheet"]]
-                    }));
+                    if (sheetDetails && sheetDetails.length > 0) {
+                        multiSheets = sheetDetails.map(s => ({
+                            name: s.name,
+                            data: s.data.length > 0 ? s.data : [["내용이 없는 시트"]]
+                        }));
+                    }
                 }
 
                 return { ...file, preview, multiSheets };
             }));
-            setUploadedFiles(updatedFiles);
+            if (!cancelled) setUploadedFiles(updatedFiles);
         };
 
-        syncPreviews();
-    }, [isMasked, uploadedFiles.length]);
+        syncPreviews().catch(error => { if (!cancelled) setIngestionError(String(error)); });
+        return () => { cancelled = true; };
+    }, [activeProject, isMasked, uploadedFiles.length]);
 
     const handlePickFiles = async () => {
         if (!activeProject) return;
@@ -142,14 +155,45 @@ export default function DataUpload() {
                 const filePath = typeof item === 'string' ? item : item.name; // Simple fallback for web
                 const name = filePath.split(/[\\/]/).pop() || filePath;
                 const ext = name.split('.').pop()?.toLowerCase() || '';
+                const isTable = ext === 'xlsx' || ext === 'xls' || ext === 'csv' || ext === 'log';
 
                 try {
-                    // Phase 1: Basic Preview (First sheet or text content)
-                    const preview: string[][] = await safeInvoke('get_file_preview', { filePath, limit: 100, enableMasking: isMasked });
-                    const isTable = ext === 'xlsx' || ext === 'xls' || ext === 'csv' || ext === 'log';
-
+                    let preview: string[][] = [];
                     let fullContent = "";
                     let multiSheets: SheetPreview[] = [];
+
+                    const isWebFile = typeof File !== 'undefined' && item instanceof File;
+                    if (isWebFile && !isWorkflowTest()) {
+                        try {
+                            const rawText = await (item as File).text();
+                            if (rawText && rawText.trim().length > 0) {
+                                fullContent = rawText;
+                                const lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0);
+                                preview = lines.slice(0, 100).map(line => {
+                                    let cells: string[] = [];
+                                    let curr = '';
+                                    let inQ = false;
+                                    for (let i = 0; i < line.length; i++) {
+                                        const c = line[i];
+                                        if (c === '"') inQ = !inQ;
+                                        else if (c === ',' && !inQ) {
+                                            cells.push(curr.trim().replace(/^"|"$/g, ''));
+                                            curr = '';
+                                        } else curr += c;
+                                    }
+                                    cells.push(curr.trim().replace(/^"|"$/g, ''));
+                                    return cells;
+                                });
+                            }
+                        } catch (err) {
+                            console.error("Web file text read error:", err);
+                        }
+                    }
+
+                    if (!preview || preview.length === 0) {
+                        const res: string[][] = await safeInvoke('get_file_preview', { filePath, limit: 100, enableMasking: isMasked });
+                        preview = res || [];
+                    }
 
                     // Phase 2: Authentic Multi-Sheet Deep Read (Backend)
                     if (ext === 'xlsx' || ext === 'xls') {
@@ -171,16 +215,18 @@ export default function DataUpload() {
                                 });
                                 multiSheets = sheetDetails.map(s => ({
                                     name: s.name,
-                                    data: s.data.length > 0 ? s.data : [["Empty Sheet"]]
+                                    data: s.data.length > 0 ? s.data : [["내용이 없는 시트"]]
                                 }));
                             }
                         } catch (err) {
                             console.error("XLSX deep read failed", err);
                         }
-                    } else if (ext === 'csv' || ext === 'txt' || ext === 'log') {
+                    } else if (!fullContent && (ext === 'csv' || ext === 'txt' || ext === 'log')) {
                         try {
                             const rawPreview: string[][] = await safeInvoke('get_file_preview', { filePath, limit: 0, enableMasking: isMasked });
-                            fullContent = rawPreview.map(row => row.join("\t")).join("\n");
+                            if (rawPreview && rawPreview.length > 0) {
+                                fullContent = rawPreview.map(row => row.join("\t")).join("\n");
+                            }
                         } catch (err) {
                             console.error("Text content read failed", err);
                         }
@@ -190,7 +236,7 @@ export default function DataUpload() {
                         path: filePath,
                         name,
                         ext,
-                        preview,
+                        preview: preview || [],
                         isTable,
                         fullContent: fullContent || undefined,
                         multiSheets: multiSheets.length > 0 ? multiSheets : undefined,
@@ -236,7 +282,7 @@ export default function DataUpload() {
                     });
                     multiSheets = sheetDetails.map(s => ({
                         name: s.name,
-                        data: s.data.length > 0 ? s.data : [["Empty Sheet"]]
+                        data: s.data.length > 0 ? s.data : [["내용이 없는 시트"]]
                     }));
 
                     // Update fullContent for analysis
@@ -267,34 +313,53 @@ export default function DataUpload() {
             setIsMasked(true);
         } catch (err) {
             console.error("Masking refresh failed:", err);
-            alert("비식별화 처리 중 오류가 발생했습니다.");
+            alert("개인정보를 가리지 못했습니다. 파일 내용을 다시 확인해 주세요.");
         } finally {
             setIsMasking(false);
         }
     };
 
+    useEffect(() => {
+        uploadVersion.current++;
+        setIsIngesting(false);
+        setIngestionStatus(null);
+        setIngestionError(null);
+    }, [activeProject]);
+
     const handleIngest = async () => {
+        if (!activeProject || state.currentProjectId !== activeProject) {
+            setIngestionError("자료를 저장할 프로젝트를 먼저 선택해 주세요.");
+            return;
+        }
+        if (uploadedFiles.length === 0) { setIngestionError('분석할 자료를 선택해 주세요.'); return; }
+        const version = ++uploadVersion.current;
+        setIngestionError(null);
         setIsIngesting(true);
         try {
             for (const file of uploadedFiles) {
-                await safeInvoke('ingest_material', {
+                const result = await safeInvoke<{ status: string }>('ingest_material', {
                     projectId: activeProject,
                     filePath: file.path
                 });
+                if (version !== uploadVersion.current) return;
+                if (result?.status !== 'ANALYZED') throw new Error("자료 점검을 마치지 못했습니다. 잠시 후 다시 시도해 주세요.");
+                setUploadedFiles(files => files.map(saved => saved.path === file.path ? { ...saved, persisted: true } : saved));
             }
             setIngestionStatus("MEMORIZED");
             setIsIngesting(false);
         } catch (err) {
             console.error(err);
-            setIsIngesting(false);
+            if (version === uploadVersion.current) setIngestionError(String(err));
+        } finally {
+            if (version === uploadVersion.current) setIsIngesting(false);
         }
     };
 
     const renderPreview = (file: UploadedFile) => {
-        let tableData = file.preview;
+        let tableData = file.preview || [];
         if (file.multiSheets && file.multiSheets.length > 0) {
             const activeSheet = file.multiSheets[file.activeSheetIdx] || file.multiSheets[0];
-            tableData = activeSheet.data;
+            tableData = activeSheet.data || [];
         }
 
         if (file.isTable) {
@@ -304,7 +369,8 @@ export default function DataUpload() {
             let maxMatches = -1;
 
             // Scan top 10 rows for keywords
-            for (let i = 0; i < Math.min(10, tableData.length); i++) {
+            const rowCount = tableData ? tableData.length : 0;
+            for (let i = 0; i < Math.min(10, rowCount); i++) {
                 let matches = 0;
                 tableData[i]?.forEach(cell => {
                     const c = (cell || "").toLowerCase().replace(/\s/g, "");
@@ -317,8 +383,8 @@ export default function DataUpload() {
             }
 
             // Ensure we use the maximum column count found in the preview
-            const maxCols = Math.max(...tableData.map(r => r.length), 1);
-            const displayHeader = tableData[headerRowIdx] || [];
+            const maxCols = Math.max(1, ...(tableData || []).map(r => r ? r.length : 0));
+            const displayHeader = (tableData && tableData[headerRowIdx]) || [];
 
             return (
                 <div className="flex flex-col h-full bg-[#080E1A]">
@@ -327,7 +393,7 @@ export default function DataUpload() {
                         <div className="flex items-center gap-0 bg-white/5 border-b border-white/10 px-4 pt-2 overflow-x-auto no-scrollbar">
                             <div className="mr-4 flex items-center gap-2 px-3 py-1 bg-emerald-500/10 rounded text-[10px] font-black text-emerald-500 uppercase tracking-widest border border-emerald-500/20">
                                 <Database size={12} />
-                                {file.multiSheets.length} Sheets
+                                {file.multiSheets.length}  시트
                             </div>
                             {file.multiSheets.map((sheet, si) => (
                                 <button
@@ -363,20 +429,11 @@ export default function DataUpload() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-white/5">
-                                {tableData.map((row, ri) => (
-                                    <tr key={ri} className={`group hover:bg-blue-500/5 transition-colors ${ri === headerRowIdx ? 'bg-blue-500/10' : ''}`}>
+                                {tableData.slice(headerRowIdx + 1).map((row, ri) => (
+                                    <tr key={ri} className="group hover:bg-blue-500/5 transition-colors">
                                         {/* Vector Preview Button */}
                                         <td className="p-2 border-r border-white/5 text-center">
-                                            <button
-                                                onClick={() => {
-                                                    setPreviewText(row.join(", "));
-                                                    setIsPreviewOpen(true);
-                                                }}
-                                                className="text-slate-600 hover:text-cyan-400 hover:bg-cyan-500/10 p-1.5 rounded transition-all opacity-50 group-hover:opacity-100"
-                                                title="View Signal Vector (AI Transparency)"
-                                            >
-                                                <Eye size={14} />
-                                            </button>
+                                            
                                         </td>
                                         {Array.from({ length: maxCols }).map((_, ci) => (
                                             <td key={ci} className="p-3 text-xs font-medium text-slate-400 border-r border-white/5 last:border-0 whitespace-nowrap max-w-[400px] truncate" title={row[ci]}>
@@ -392,7 +449,7 @@ export default function DataUpload() {
                         {tableData.length === 0 && (
                             <div className="flex flex-col items-center justify-center py-20 opacity-50">
                                 <FileBox size={48} className="text-slate-300 mb-4" />
-                                <p className="text-sm font-bold text-slate-400">Empty Sheet</p>
+                                <p className="text-sm font-bold text-slate-400">내용이 없는 시트</p>
                             </div>
                         )}
                     </div>
@@ -401,11 +458,11 @@ export default function DataUpload() {
         }
 
         // Textual content (PDF/Doc/EML)
-        const content = file.preview.flat().join('\n');
+        const content = (file.preview || []).flat().join('\n');
         return (
             <div className="p-8 text-slate-400 font-mono text-sm leading-relaxed whitespace-pre-wrap max-h-[600px] overflow-y-auto custom-scrollbar bg-black/20">
                 <div>
-                    {content || "No content extracted."}
+                    {content || "파일에서 읽을 수 있는 내용이 없습니다."}
                 </div>
             </div>
         );
@@ -424,7 +481,7 @@ export default function DataUpload() {
             <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start mb-12 gap-8">
                 <div className="space-y-4">
                     <div className="flex items-center gap-3">
-                        <h1 className="text-3xl font-black text-white italic tracking-tighter uppercase">감사 자료 등록</h1>
+                        <h1 className="text-3xl font-black text-white italic tracking-tighter uppercase">자료 올리기</h1>
                     </div>
 
                     <div className="relative group">
@@ -439,9 +496,9 @@ export default function DataUpload() {
                             }}
                             className="appearance-none bg-slate-900 border border-white/10 text-white font-black text-xs py-4 px-8 pr-16 rounded-2xl outline-none focus:ring-4 focus:ring-blue-500/20 w-[400px] shadow-2xl transition-all cursor-pointer hover:border-blue-500/30"
                         >
-                            <option value="" disabled>감사 프로젝트를 선택해 주세요</option>
+                            <option value="" disabled>프로젝트를 선택하세요</option>
                             {projects.map(p => (
-                                <option key={p.id} value={p.id}>{p.id} : {p.title}</option>
+                                <option key={p.id} value={p.id}>{p.title || p.id}</option>
                             ))}
                         </select>
                         <ChevronDown className="absolute right-6 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none group-hover:text-blue-500 transition-colors" size={20} />
@@ -454,13 +511,17 @@ export default function DataUpload() {
                             key={s}
                             className={`px-10 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${step === s ? 'bg-blue-600 text-white shadow-[0_0_20px_rgba(37,99,235,0.4)]' : 'text-slate-600'}`}
                         >
+                            
                             {s}단계
                         </div>
                     ))}
                 </div>
             </div>
 
+            <AutoIntakePanel projectId={activeProject} />
+            <h2 className="mx-auto mb-4 max-w-7xl text-lg font-bold text-slate-200">파일을 직접 골라 올리기</h2>
             <div className="max-w-7xl mx-auto">
+                {ingestionError && <p role="alert" className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{ingestionError}</p>}
                 {!activeProject ? (
                     <div className="py-32 flex flex-col items-center justify-center text-center space-y-10">
                         <div className="relative">
@@ -469,7 +530,7 @@ export default function DataUpload() {
                             </div>
                             <div className="absolute inset-0 border-2 border-dashed border-blue-500/20 rounded-full animate-spin-slow" />
                         </div>
-                        <h2 className="text-4xl font-black text-slate-500 uppercase tracking-widest italic opacity-40">System Idle: Identity Project Selection</h2>
+                        <h2 className="text-4xl font-black text-slate-500 uppercase tracking-widest italic opacity-40">먼저 자료를 올릴 프로젝트를 선택해 주세요.</h2>
                     </div>
                 ) : (
                     <div className="space-y-10">
@@ -483,7 +544,7 @@ export default function DataUpload() {
                                     {isProcessing ? (
                                         <div className="py-12 space-y-8 flex flex-col items-center">
                                             <Loader2 className="animate-spin text-blue-500" size={80} />
-                                            <p className="text-2xl font-black text-white italic animate-pulse tracking-widest">UPLOADING LOCAL DATA...</p>
+                                            <p className="text-2xl font-black text-white italic animate-pulse tracking-widest">파일을 읽고 있습니다.</p>
                                         </div>
                                     ) : (
                                         <>
@@ -491,10 +552,11 @@ export default function DataUpload() {
                                                 <Upload size={52} />
                                             </div>
                                             <div className="space-y-6">
-                                                <h2 className="text-5xl font-black text-white tracking-tighter italic uppercase">파일을 선택해 주세요</h2>
+                                                <h2 className="text-5xl font-black text-white tracking-tighter italic uppercase">분석할 파일을 선택하세요</h2>
                                                 <p className="text-slate-500 text-lg font-medium max-w-xl mx-auto leading-relaxed">
                                                     감사에 사용할 파일을 선택해 주세요. <br />
-                                                    내용을 확인한 뒤 프로젝트 자료로 저장할 수 있습니다.
+                                                    
+                                                    내용을 확인한 뒤 저장하고 점검할 수 있습니다.
                                                 </p>
                                             </div>
                                             <div className="max-w-md mx-auto py-8">
@@ -517,10 +579,11 @@ export default function DataUpload() {
                                 <div className="flex justify-between items-end">
                                     <div className="space-y-2">
                                         <h2 className="text-4xl font-black text-white tracking-tighter italic flex items-center gap-4">
-                                            선택한 자료 확인
+                                            
+                                            파일 내용 확인
                                             <div className="h-1 flex-1 bg-gradient-to-r from-blue-500 to-transparent opacity-20 ml-4 rounded-full" />
                                         </h2>
-                                        <p className="text-slate-500 font-medium">파일 내용을 확인하고 필요한 민감정보를 숨길 수 있습니다.</p>
+                                        <p className="text-slate-500 font-medium">선택한 파일의 내용을 확인해 주세요.</p>
                                     </div>
 
                                     <div className="flex gap-4">
@@ -528,19 +591,20 @@ export default function DataUpload() {
                                             onClick={handlePickFiles}
                                             className="bg-white/5 hover:bg-white/10 text-white px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest border border-white/10 transition-all flex items-center gap-2"
                                         >
-                                            <Plus size={16} /> 파일 추가
+                                            <Plus size={16} />  파일 더 고르기
                                         </button>
                                         <button
                                             onClick={handleMasking}
                                             className="bg-amber-500 hover:bg-amber-600 text-black px-12 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] transition-all shadow-[0_0_30px_rgba(245,158,11,0.2)] disabled:opacity-50"
                                             disabled={isMasking || isMasked}
                                         >
-                                            {isMasking ? "민감정보를 숨기는 중..." : isMasked ? "민감정보 숨김 완료" : "민감정보 숨기기"}
+                                            {isMasking ? "개인정보를 가리고 있습니다." : isMasked ? "개인정보 가림 적용" : "개인정보 가리기"}
                                         </button>
                                         <button
                                             onClick={() => setStep(3)}
                                             className="bg-blue-600 hover:bg-blue-700 text-white px-12 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] transition-all shadow-xl flex items-center gap-2 group"
                                         >
+                                            
                                             저장 단계로 이동 <MoveRight size={16} className="group-hover:translate-x-2 transition-transform" />
                                         </button>
                                     </div>
@@ -549,7 +613,7 @@ export default function DataUpload() {
                                 <div className="grid grid-cols-12 gap-8 h-[700px]">
                                     {/* Sidebar: File List */}
                                     <div className="col-span-3 bg-slate-900 border border-white/5 rounded-[32px] overflow-hidden flex flex-col p-4 space-y-2 shadow-2xl">
-                                        <p className="px-4 py-2 text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 border-b border-white/5">Asset Manifest ({uploadedFiles.length})</p>
+                                        <p className="px-4 py-2 text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 border-b border-white/5">선택한 파일 ({uploadedFiles.length})</p>
                                         <div className="flex-1 overflow-y-auto custom-scrollbar space-y-1">
                                             {uploadedFiles.map((file, i) => (
                                                 <div
@@ -587,7 +651,7 @@ export default function DataUpload() {
                                                 </div>
                                             </div>
                                             <div className="px-4 py-1.5 bg-blue-500/10 border border-blue-500/20 rounded-full">
-                                                <span className="text-[9px] font-black text-blue-500 uppercase tracking-[0.2em] italic">Real Asset Verification</span>
+                                                <span className="text-[9px] font-black text-blue-500 uppercase tracking-[0.2em] italic">파일 미리보기</span>
                                             </div>
                                         </div>
                                         <div className="flex-1 overflow-auto bg-slate-950/40">
@@ -609,10 +673,11 @@ export default function DataUpload() {
                                                 <Database className="text-white relative z-10" size={32} />
                                             </div>
                                             <div className="space-y-2">
-                                                <h2 className="text-2xl font-bold text-white tracking-tight">증거 자료 동기화</h2>
+                                                <h2 className="text-2xl font-bold text-white tracking-tight">자료 저장 및 점검</h2>
                                                 <p className="text-slate-400 text-sm font-medium leading-relaxed">
-                                                    현재 수집된 <span className="text-blue-400 font-bold">[{uploadedFiles.length}]개</span>의 파일을<br />
-                                                    AuditFlow 보안 저장소로 이관합니다.
+                                                    선택한 파일 <span className="text-blue-400 font-bold">{uploadedFiles.length}개</span>를
+                                                    
+                                                    선택한 프로젝트에 저장하고 점검합니다.
                                                 </p>
                                             </div>
                                             <button
@@ -621,7 +686,7 @@ export default function DataUpload() {
                                                 className="bg-white text-slate-900 px-8 py-3 rounded-xl font-bold text-sm hover:bg-blue-50 transition-all flex items-center justify-center gap-3 mx-auto shadow-lg hover:scale-105 active:scale-95 disabled:opacity-50 min-w-[200px]"
                                             >
                                                 {isIngesting ? <Loader2 className="animate-spin" size={16} /> : <ShieldCheck size={16} className="text-blue-600" />}
-                                                {isIngesting ? "동기화 진행 중..." : "동기화 시작"}
+                                                {isIngesting ? "자료를 저장하고 점검하는 중입니다." : "저장하고 점검하기"}
                                             </button>
                                         </div>
                                     ) : (
@@ -632,16 +697,17 @@ export default function DataUpload() {
                                                         <ShieldCheck className="text-emerald-500" size={24} />
                                                     </div>
                                                 </div>
-                                                <h3 className="text-xl font-bold text-white tracking-tight">자료 저장 완료</h3>
+                                                <h3 className="text-xl font-bold text-white tracking-tight">자료를 저장했습니다</h3>
                                                 <div className="space-y-1">
-                                                    <p className="text-slate-300 text-sm font-medium">프로젝트 자료를 저장했습니다.</p>
-                                                    <p className="text-slate-500 text-xs">저장한 자료는 감사 업무에서 확인할 수 있습니다.</p>
+                                                    <p className="text-slate-300 text-sm font-medium">전표 점검을 마쳤습니다. 검토할 항목을 확인해 주세요.</p>
+                                                    <p className="text-slate-500 text-xs italic">같은 자료를 다시 올려도 중복 저장하지 않습니다.</p>
                                                 </div>
                                             </div>
                                             <div className="flex gap-3 justify-center">
-                                                <button onClick={() => setStep(1)} className="bg-white/5 border border-white/10 text-slate-300 px-6 py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider hover:bg-white/10 transition-all">추가 업로드</button>
-                                                <button onClick={() => navigate('/workspace')} className="bg-blue-600 text-white px-6 py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider hover:bg-blue-700 transition-all flex items-center gap-2">
-                                                    Workspace 이동 <MoveRight size={14} />
+                                                <button onClick={() => { setIngestionStatus(null); setUploadedFiles([]); setStep(1); }} className="bg-white/5 border border-white/10 text-slate-300 px-6 py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider hover:bg-white/10 transition-all">추가 업로드</button>
+                                                <button onClick={() => navigate('/issues')} className="bg-blue-600 text-white px-6 py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider hover:bg-blue-700 transition-all flex items-center gap-2">
+                                                    
+                                                    검토 사항과 소명 <MoveRight size={14} />
                                                 </button>
                                             </div>
                                         </div>
@@ -661,11 +727,7 @@ export default function DataUpload() {
                 .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); border-radius: 10px; }
                 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(59,130,246,0.2); }
             `}</style>
-            <VectorPreviewModal
-                isOpen={isPreviewOpen}
-                onClose={() => setIsPreviewOpen(false)}
-                rawText={previewText}
-            />
+            
         </div>
     );
 }

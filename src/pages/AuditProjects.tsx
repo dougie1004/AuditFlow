@@ -16,22 +16,24 @@ const AuditProjects = () => {
     return (
         <div className="p-8">
             <div className="flex justify-between items-center mb-6">
-                <h1 className="text-3xl font-bold">Audit Projects</h1>
+                <h1 className="text-3xl font-bold">프로젝트 관리</h1>
                 <button
                     onClick={() => navigate('/import')}
                     className="px-4 py-2 bg-primary text-primary-foreground rounded hover:bg-primary/90"
                 >
-                    New Project
+                    
+                    프로젝트 만들기
                 </button>
             </div>
 
             {loading ? (
-                <div>Loading projects...</div>
+                <div>프로젝트 목록을 불러오고 있습니다.</div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {projects.length === 0 ? (
                         <div className="col-span-full text-center text-muted-foreground py-10">
-                            No projects found. Create one to get started!
+                            
+                            아직 프로젝트가 없습니다. 새 프로젝트를 만들어 주세요.
                         </div>
                     ) : (
                         projects.map((project) => (
@@ -42,7 +44,8 @@ const AuditProjects = () => {
                             >
                                 <h3 className="text-xl font-semibold mb-2">{project.name}</h3>
                                 <p className="text-sm text-muted-foreground">
-                                    Created: {project.created_at}
+                                    
+                                    등록일: {project.created_at}
                                 </p>
                             </div>
                         ))

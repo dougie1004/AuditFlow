@@ -1,3 +1,4 @@
+import { statusLabel } from '../lib/audit-language';
 import { useState, useEffect } from "react";
 import { safeInvoke } from "../lib/tauri-bridge";
 import { CheckCircle, Clock, Calendar, User, Plus } from "lucide-react";
@@ -30,7 +31,7 @@ export default function TaskManagement() {
         return (
             <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e2e8f0", padding: "20px", marginBottom: "24px" }}>
                 <h3 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "16px", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <Clock size={18} color="#334155" /> {title} <span style={{ fontSize: "12px", color: "#94a3b8", fontWeight: "normal" }}>{phaseTasks.length} tasks</span>
+                    <Clock size={18} color="#334155" /> {title} <span style={{ fontSize: "12px", color: "#94a3b8", fontWeight: "normal" }}>{phaseTasks.length}  업무</span>
                 </h3>
                 {phaseTasks.map(task => (
                     <div key={task.id} style={{ display: "flex", alignItems: "center", padding: "12px 0", borderTop: "1px solid #f1f5f9" }}>
@@ -45,7 +46,7 @@ export default function TaskManagement() {
                             </div>
                         </div>
                         <div style={{ fontSize: "12px", padding: "4px 8px", borderRadius: "4px", background: task.status === "InProgress" ? "#eff6ff" : "#f1f5f9", color: task.status === "InProgress" ? "#3b82f6" : "#64748b" }}>
-                            {task.status}
+                            {statusLabel(task.status)}
                         </div>
                     </div>
                 ))}
@@ -61,13 +62,13 @@ export default function TaskManagement() {
     return (
         <div style={{ padding: "32px", background: "#f8fafc", minHeight: "100vh", fontFamily: "Pretendard" }}>
             <div style={{ marginBottom: "32px" }}>
-                <h2 style={{ fontSize: "24px", fontWeight: "bold", color: "#1e293b", marginBottom: "8px" }}>감사 업무 관리 (Audit Task Management)</h2>
-                <p style={{ color: "#64748b" }}>감사 계획 수립부터 실행, 보고서 작성까지 전체 프로세스를 추적합니다.</p>
+                <h2 style={{ fontSize: "24px", fontWeight: "bold", color: "#1e293b", marginBottom: "8px" }}>감사 업무 관리</h2>
+                <p style={{ color: "#64748b" }}>감사 준비부터 자료 검토, 보고서 작성까지 진행 상황을 확인하세요.</p>
             </div>
 
             <div style={{ background: "white", padding: "24px", borderRadius: "12px", border: "1px solid #e2e8f0", marginBottom: "32px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px" }}>
-                    <span style={{ fontWeight: "bold", color: "#1e293b" }}>전체 감사 진척도</span>
+                    <span style={{ fontWeight: "bold", color: "#1e293b" }}>전체 진행률</span>
                     <span style={{ fontWeight: "bold", color: "#2563eb" }}>{progress}%</span>
                 </div>
                 <div style={{ width: "100%", height: "10px", background: "#f1f5f9", borderRadius: "5px", overflow: "hidden" }}>
@@ -76,9 +77,9 @@ export default function TaskManagement() {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "24px" }}>
-                {renderTaskGroup("Planning", "1. 감사 계획 (Planning)")}
-                {renderTaskGroup("Fieldwork", "2. 현장 감사 (Fieldwork)")}
-                {renderTaskGroup("Reporting", "3. 보고 및 종료 (Reporting)")}
+                {renderTaskGroup("Planning", "1. 감사 준비")}
+                {renderTaskGroup("Fieldwork", "2. 자료 검토")}
+                {renderTaskGroup("Reporting", "3. 보고서 작성·마무리")}
             </div>
         </div>
     );

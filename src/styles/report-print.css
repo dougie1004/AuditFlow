@@ -1,0 +1,44 @@
+/* The browser and native WebView2 PDF engine use the same print layout. */
+@media print {
+  @page audit-report { size: A4; margin: 16mm 14mm !important; }
+  .audit-report-page { page: audit-report; }
+  html:has(.audit-report-page), body:has(.audit-report-page) {
+    height: auto !important; overflow: visible !important; background: white !important;
+    color: #111827 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  body:has(.audit-report-page) #root,
+  body:has(.audit-report-page) #root > div,
+  body:has(.audit-report-page) main,
+  body:has(.audit-report-page) main > div,
+  .audit-report-page, .audit-report-page > div, .audit-report-page .paper-container {
+    display: block !important; height: auto !important; min-height: 0 !important;
+    max-height: none !important; overflow: visible !important; width: auto !important;
+    max-width: none !important; margin: 0 !important; padding: 0 !important;
+    background: white !important; box-shadow: none !important; border: 0 !important;
+    border-radius: 0 !important; backdrop-filter: none !important; transform: none !important;
+  }
+  body:has(.audit-report-page) aside,
+  body:has(.audit-report-page) main > header,
+  body:has(.audit-report-page) #root > div > div:not(main),
+  body:has(.audit-report-page) main > div > [role="status"],
+  body:has(.audit-report-page) main > div > [role="alert"],
+  .audit-report-toolbar, .audit-report-page .paper-container > .absolute { display: none !important; }
+  .audit-report-page *, .audit-report-page *::before, .audit-report-page *::after {
+    color: #111827 !important; text-shadow: none !important; animation: none !important;
+    transition: none !important;
+  }
+  .audit-report-page .report-content { font-size: 10pt; line-height: 1.6; }
+  .audit-report-page .report-content h1 { color: #111827; font-size: 21pt; margin: 0 0 7mm; padding: 0 0 3mm; border-bottom: 2px solid #334155; }
+  .audit-report-page .report-content h2 { color: #111827; background: #f1f5f9; font-size: 13pt; margin: 6mm 0 3mm; padding: 2mm 3mm; border-left: 3px solid #475569; }
+  .audit-report-page .report-content h3 { font-size: 11pt; margin: 4mm 0 2mm; }
+  .audit-report-page .report-content p, .audit-report-page .report-content li { color: #111827; font-size: 10pt; line-height: 1.65; margin-bottom: 2.5mm; overflow-wrap: anywhere; }
+  .audit-report-page .report-content ul { margin: 0 0 3mm; }
+  .audit-report-page .report-content h1, .audit-report-page .report-content h2,
+  .audit-report-page .report-content h3 { break-after: avoid; page-break-after: avoid; }
+  .audit-report-page .report-content p, .audit-report-page .report-content li { orphans: 3; widows: 3; }
+  .audit-report-page .report-content table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  .audit-report-page .report-content thead { display: table-header-group; }
+  .audit-report-page .report-content tr { break-inside: avoid; }
+  .audit-report-page .report-content th, .audit-report-page .report-content td { background: white; border: 1px solid #cbd5e1; padding: 2mm; }
+  .audit-report-page .paper-container > div:last-child { margin-top: 8mm !important; padding-top: 4mm !important; break-inside: avoid; }
+}

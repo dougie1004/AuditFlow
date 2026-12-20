@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
 import { safeInvoke } from '../lib/tauri-bridge';
 import { AuditIssue, AuditProject } from '../types';
 
@@ -47,11 +47,11 @@ const INITIAL_WORKSPACE_STATE: WorkspaceState = {
 const INITIAL_AI_CHAT: Message[] = [
     {
         role: "bot",
-        content: "반갑습니다. AI 감사 분석관입니다. 대량의 데이터에서 리스크 패턴을 찾거나, 경영진 보고를 위한 핵심 요약이 필요하시면 언제든 말씀해 주세요."
+        content: "안녕하세요. 확인할 거래를 찾거나 보고할 내용을 정리할 수 있습니다. 자료에서 궁금한 점을 질문해 주세요."
     }
 ];
 
-export const AuditProvider = ({ children }: { children: React.ReactNode }) => {
+export const AuditProvider = ({ children, projectId }: { children: React.ReactNode; projectId: string | null }) => {
     const [state, setState] = useState<AuditState>({
         department: '',
         files: [],
@@ -85,7 +85,12 @@ export const AuditProvider = ({ children }: { children: React.ReactNode }) => {
         return newId;
     };
 
+    const hydrationVersion = useRef(0);
     const hydrateProject = async (projectId: string) => {
+        const version = ++hydrationVersion.current;
+        setState(prev => ({ ...prev, files: [], findings: [], cardData: [], department: '',
+            currentProjectId: projectId, uploadStep: 1, isMasked: false,
+            aiChatHistory: INITIAL_AI_CHAT, workspaceState: INITIAL_WORKSPACE_STATE }));
         try {
             // [FIX] Even if 0 issues, we should be able to load the project session
             const [projects, issues, files] = await Promise.all([
@@ -94,13 +99,20 @@ export const AuditProvider = ({ children }: { children: React.ReactNode }) => {
                 safeInvoke('get_files_by_type', { projectType: projectId }) as Promise<any[]>
             ]);
 
+            if (version !== hydrationVersion.current) return false;
             const project = projects.find(p => p.id === projectId);
 
             if (project) {
                 setState(prev => ({
                     ...prev,
                     department: project.title || 'Unknown',
-                    files: files || [],
+                    files: (files || []).map(file => {
+                        const path = file.file_path || file.path;
+                        const name = file.file_name || file.name;
+                        const ext = name?.split('.').pop()?.toLowerCase() || '';
+                        return { ...file, path, name, ext, preview: [],
+                            isTable: ['csv', 'xls', 'xlsx', 'log'].includes(ext), activeSheetIdx: 0, persisted: true };
+                    }),
                     findings: issues || [],
                     isInitialized: true,
                     currentProjectId: projectId,
@@ -119,6 +131,17 @@ export const AuditProvider = ({ children }: { children: React.ReactNode }) => {
             return false;
         }
     };
+
+    useEffect(() => {
+        if (projectId) void hydrateProject(projectId);
+        else {
+            hydrationVersion.current++;
+            setState(prev => ({ ...prev, currentProjectId: null, department: '', files: [], findings: [],
+                cardData: [], uploadStep: 1, isMasked: false, aiChatHistory: INITIAL_AI_CHAT,
+                workspaceState: INITIAL_WORKSPACE_STATE }));
+        }
+        return () => { hydrationVersion.current++; };
+    }, [projectId]);
 
     return (
         <AuditContext.Provider value={{ state, setState, startNewAudit, hydrateProject }}>

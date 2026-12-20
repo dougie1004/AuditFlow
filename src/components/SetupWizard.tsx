@@ -9,6 +9,7 @@ import { useAuthStore } from '../store/useAuthStore';
 
 export default function SetupWizard() {
     const [step, setStep] = useState(1);
+    const [registrationError, setRegistrationError] = useState<string | null>(null);
     const { register, isLoading } = useAuthStore();
     const [formData, setFormData] = useState({
         name: '',
@@ -21,10 +22,11 @@ export default function SetupWizard() {
     const handleBack = () => setStep(s => s - 1);
 
     const handleComplete = async () => {
+        setRegistrationError(null);
         try {
             await register(formData.name, formData.email, formData.company, formData.tier);
         } catch (e) {
-            alert('가입 중 오류가 발생했습니다.');
+            setRegistrationError("사용자 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
     };
 
@@ -65,8 +67,9 @@ export default function SetupWizard() {
                     </div>
                     
                     <h2 className="text-4xl font-black text-white leading-tight mb-8">
-                        차세대 AI 감사 시스템,<br/>
-                        <span className="text-slate-400">기업의 투명성을 책임집니다.</span>
+                        
+                        자료 점검부터 보고서까지,<br/>
+                        <span className="text-slate-400">감사 업무를 한곳에서 관리하세요.</span>
                     </h2>
 
                     <div className="bg-blue-950/20 border border-blue-500/20 rounded-3xl p-8 max-w-md relative overflow-hidden group">
@@ -75,10 +78,11 @@ export default function SetupWizard() {
                         </div>
                         <div className="flex items-center gap-3 mb-4">
                             <Zap size={20} className="text-blue-400" />
-                            <span className="text-sm font-black text-white uppercase tracking-widest">Instant Auditor Experience</span>
+                            <span className="text-sm font-black text-white uppercase tracking-widest">예시 자료로 먼저 살펴보세요</span>
                         </div>
                         <p className="text-xs text-slate-400 leading-relaxed">
-                            파일럿 프로그램 참여를 환영합니다. 가입 시 <span className="text-blue-400 font-bold underline">전략적 샘플 데이터</span>가 자동으로 로드됩니다. 업로드 없이 즉시 AI 분석 결과를 확인하세요.
+                            
+                            처음 사용하시나요? 등록 후 <span className="text-blue-400 font-bold underline">예시 자료</span>를 이용해 점검 화면을 살펴볼 수 있습니다. 실제 감사에는 직접 올린 자료를 사용해 주세요.
                         </p>
                     </div>
                 </motion.div>
@@ -96,13 +100,13 @@ export default function SetupWizard() {
                                 className="bg-[#151921]/80 border border-white/5 rounded-[48px] p-12 backdrop-blur-3xl shadow-2xl relative"
                             >
                                 <div className="flex bg-black/40 p-1.5 rounded-2xl mb-12 border border-white/5">
-                                    <button className="flex-1 py-3 bg-[#4f46e5] text-white text-xs font-black rounded-xl shadow-lg shadow-indigo-900/40 tracking-widest">LOGIN</button>
-                                    <button onClick={handleNext} className="flex-1 py-3 text-slate-500 text-xs font-black hover:text-white transition-colors tracking-widest">JOIN FREE</button>
+                                    <button className="flex-1 py-3 bg-[#4f46e5] text-white text-xs font-black rounded-xl shadow-lg shadow-indigo-900/40 tracking-widest">로그인</button>
+                                    <button onClick={handleNext} className="flex-1 py-3 text-slate-500 text-xs font-black hover:text-white transition-colors tracking-widest">무료로 시작하기</button>
                                 </div>
 
                                 <div className="space-y-8">
                                     <div className="space-y-3">
-                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] ml-1">Email Address</label>
+                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] ml-1">이메일</label>
                                         <div className="relative">
                                             <Mail className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
                                             <input 
@@ -114,7 +118,7 @@ export default function SetupWizard() {
                                     </div>
 
                                     <div className="space-y-3">
-                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] ml-1">Password</label>
+                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] ml-1">비밀번호</label>
                                         <div className="relative">
                                             <Lock className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
                                             <input 
@@ -129,12 +133,13 @@ export default function SetupWizard() {
                                         onClick={handleNext}
                                         className="w-full py-5 bg-gradient-to-r from-[#4f46e5] to-[#6366f1] text-white font-black rounded-2xl hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-indigo-900/30 flex items-center justify-center gap-3 tracking-widest text-sm"
                                     >
-                                        SIGN IN TO SYSTEM
+                                        
+                                        로그인
                                         <ArrowRight size={20} />
                                     </button>
                                 </div>
                                 <div className="mt-8 text-center">
-                                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Secured by AuditFlow Intelligence</span>
+                                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">AuditFlow 사용자 등록</span>
                                 </div>
                             </motion.div>
                         )}
@@ -150,7 +155,7 @@ export default function SetupWizard() {
                             >
                                 <div className="mb-10 text-center">
                                     <h2 className="text-3xl font-black text-white mb-2 tracking-tight">사용자 정보 입력</h2>
-                                    <p className="text-slate-400 text-sm">프로필을 설정하여 리포트를 개인화하세요.</p>
+                                    <p className="text-slate-400 text-sm">보고서에 표시할 담당자와 소속을 입력해 주세요.</p>
                                 </div>
 
                                 <div className="grid gap-6">
@@ -169,7 +174,7 @@ export default function SetupWizard() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">이메일 확인</label>
+                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">이메일</label>
                                         <div className="relative group">
                                             <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-blue-500 transition-colors" size={18} />
                                             <input 
@@ -191,7 +196,7 @@ export default function SetupWizard() {
                                                 value={formData.company}
                                                 onChange={e => setFormData({...formData, company: e.target.value})}
                                                 className="w-full bg-black/40 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-white focus:outline-none focus:border-blue-500/50 transition-all"
-                                                placeholder="삼성전자 감사팀"
+                                                placeholder="회사 이름 또는 감사팀"
                                             />
                                         </div>
                                     </div>
@@ -221,15 +226,15 @@ export default function SetupWizard() {
                                 className="bg-[#151921]/80 border border-white/5 rounded-[48px] p-12 backdrop-blur-3xl shadow-2xl relative w-[600px]"
                             >
                                 <div className="text-center mb-10">
-                                    <h2 className="text-3xl font-black text-white mb-2 tracking-tight">서비스 플랜 선택</h2>
-                                    <p className="text-slate-400 text-sm">필요 기능에 맞는 플랜을 선택하세요.</p>
+                                    <h2 className="text-3xl font-black text-white mb-2 tracking-tight">요금제 선택</h2>
+                                    <p className="text-slate-400 text-sm">조직에서 사용할 기능에 맞춰 선택해 주세요.</p>
                                 </div>
 
                                 <div className="space-y-4">
                                     {[
                                         { id: 'Standard', name: 'Standard', price: '₩490,000', icon: <Sparkles className="text-blue-400" size={20} />, desc: '중소 규모 조직용' },
-                                        { id: 'Enterprise', name: 'Enterprise', price: '별도 문의', icon: <BrainCircuit className="text-emerald-400" size={20} />, desc: '대규모 엔터프라이즈' },
-                                        { id: 'Trial', name: 'Free Trial', price: 'Free', icon: <Zap className="text-amber-400" size={20} />, desc: '30일 무료 체험' }
+                                        { id: 'Enterprise', name: 'Enterprise', price: '별도 문의', icon: <BrainCircuit className="text-emerald-400" size={20} />, desc: "규모가 큰 조직용" },
+                                        { id: 'Trial', name: '무료 체험', price: 'Free', icon: <Zap className="text-amber-400" size={20} />, desc: '30일 무료 체험' }
                                     ].map((p) => (
                                         <div 
                                             key={p.id}
@@ -260,7 +265,8 @@ export default function SetupWizard() {
                                         onClick={handleNext}
                                         className="px-8 py-4 bg-indigo-600 text-white font-black rounded-2xl hover:bg-indigo-500 transition-all flex items-center gap-2"
                                     >
-                                        최종 확인
+                                        
+                                        입력 내용 확인
                                         <ChevronRight size={18} />
                                     </button>
                                 </div>
@@ -279,22 +285,23 @@ export default function SetupWizard() {
                                 <div className="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-8 border border-emerald-500/30">
                                     <ShieldCheck size={32} className="text-emerald-400" />
                                 </div>
-                                <h2 className="text-3xl font-black text-white mb-6 text-center">설정이 완료되었습니다</h2>
+                                <h2 className="text-3xl font-black text-white mb-6 text-center">입력 내용을 확인해 주세요</h2>
                                 <div className="bg-black/40 rounded-3xl p-8 mb-10 space-y-4">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-slate-500 text-xs font-bold uppercase tracking-widest">Auditor</span>
+                                        <span className="text-slate-500 text-xs font-bold uppercase tracking-widest">감사 담당자</span>
                                         <span className="text-white font-black">{formData.name}</span>
                                     </div>
                                     <div className="flex items-center justify-between">
-                                        <span className="text-slate-500 text-xs font-bold uppercase tracking-widest">Organization</span>
+                                        <span className="text-slate-500 text-xs font-bold uppercase tracking-widest">소속</span>
                                         <span className="text-white font-black">{formData.company}</span>
                                     </div>
                                     <div className="flex items-center justify-between">
-                                        <span className="text-slate-500 text-xs font-bold uppercase tracking-widest">System Tier</span>
+                                        <span className="text-slate-500 text-xs font-bold uppercase tracking-widest">선택한 요금제</span>
                                         <span className="text-indigo-400 font-black">{formData.tier}</span>
                                     </div>
                                 </div>
                                 
+                                {registrationError && <p role="alert" className="mb-4 text-sm text-rose-400">{registrationError}</p>}
                                 <button 
                                     onClick={handleComplete}
                                     disabled={isLoading}

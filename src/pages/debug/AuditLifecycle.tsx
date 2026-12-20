@@ -51,7 +51,7 @@ export default function AuditLifecycleDashboard() {
 
     const handleLaunchDeepTest = async () => {
         setLoading(true);
-        addLog("📖 INITIALIZING DEEP CONTEXT VALIDATION (HIGH-FIDELITY)...");
+        addLog("관련 자료 점검을 준비하고 있습니다.");
         try {
             const res = await safeInvoke<string>("debug_launch_deep_context_test");
             addLog(`✅ SCENARIOS READY: ${res}`);
@@ -62,7 +62,7 @@ export default function AuditLifecycleDashboard() {
 
     const handleRunDeepAnalysis = async () => {
         setLoading(true);
-        addLog("🕵️ EXECUTING DEEP CONTEXT CROSS-CHECK (3-Way Verification)...");
+        addLog("규정·인사·전표 자료를 서로 비교하고 있습니다.");
         const start = Date.now();
         try {
             const res = await safeInvoke<any>("debug_run_deep_analysis");
@@ -81,7 +81,7 @@ export default function AuditLifecycleDashboard() {
     };
 
     const handleReset = async () => {
-        if (!confirm("Clear entire Inbox?")) return;
+        if (!confirm("개발용 검토 항목을 모두 삭제할까요?")) return;
         try {
             const res = await safeInvoke<string>("debug_reset_inbox");
             addLog(`🧹 RESET: ${res}`);
@@ -99,70 +99,74 @@ export default function AuditLifecycleDashboard() {
                     <div>
                         <h1 className="text-2xl font-bold flex items-center gap-3 text-white mb-2">
                             <Activity className="text-green-500" />
-                            AUDIT LIFECYCLE MONITOR
+                            
+                            감사 흐름 점검
                         </h1>
-                        <p className="text-green-700">Internal Engine Debugging Console v0.1</p>
+                        <p className="text-green-700">개발용 점검 화면</p>
                     </div>
 
                     {/* Monitor */}
                     <div className="bg-green-900/10 p-6 rounded-lg border border-green-800">
                         <h2 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-                            <ShieldAlert size={18} /> Suspicion Inbox
+                            <ShieldAlert size={18} />  검토할 항목
                         </h2>
                         <div className="grid grid-cols-2 gap-4 text-center">
                             <div className="p-4 bg-black rounded border border-green-800/50">
                                 <div className="text-3xl font-bold text-white">{stats.total}</div>
-                                <div className="text-xs text-green-600 uppercase mt-1">Total Observations</div>
+                                <div className="text-xs text-green-600 uppercase mt-1">전체 검토 항목</div>
                             </div>
                             <div className="p-4 bg-black rounded border border-green-800/50">
                                 <div className="text-3xl font-bold text-amber-500">{stats.pending}</div>
-                                <div className="text-xs text-amber-700 uppercase mt-1">Pending Review</div>
+                                <div className="text-xs text-amber-700 uppercase mt-1">검토 대기</div>
                             </div>
                         </div>
                         <button onClick={refreshStats} className="mt-4 w-full flex items-center justify-center gap-2 text-xs hover:text-white transition-colors">
-                            <RefreshCw size={12} /> Sync Status
+                            <RefreshCw size={12} />  자료 상태
                         </button>
                     </div>
 
                     <div className="space-y-4">
-                        <h3 className="text-white font-bold opacity-80 border-b border-green-900 pb-2">0. Preparation (Setup Baseline)</h3>
+                        <h3 className="text-white font-bold opacity-80 border-b border-green-900 pb-2">0. 예시 자료 준비</h3>
                         <div className="flex flex-col gap-3">
                             <button onClick={handleInjectProjects} disabled={loading} className="w-full py-3 px-4 bg-blue-900/20 border border-blue-800 hover:bg-blue-900/40 text-blue-300 rounded transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2">
-                                <Box size={14} /> Inject 5 Basic Sample Projects
+                                <Box size={14} />  예시 프로젝트 5개 만들기
                             </button>
                             <button onClick={handleLaunchDeepTest} disabled={loading} className="w-full py-4 px-4 bg-slate-900 border-2 border-slate-700 hover:bg-black text-slate-100 font-bold rounded-xl transition-all active:scale-95 disabled:opacity-50 flex flex-col items-center justify-center shadow-xl group">
                                 <div className="flex items-center gap-3">
                                     <BrainCircuit size={20} className="text-blue-400 group-hover:scale-110 transition-transform" />
-                                    <span>DEEP CONTEXT VALIDATION</span>
+                                    <span>여러 자료를 함께 확인</span>
                                 </div>
-                                <span className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">High-fidelity cross-silo scenarios (Rules, HR, Ledgers)</span>
+                                <span className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">규정·인사·전표 예시 자료를 함께 점검합니다.</span>
                             </button>
                         </div>
                     </div>
 
                     {/* Injector */}
                     <div className="space-y-4">
-                        <h3 className="text-white font-bold opacity-80 border-b border-green-900 pb-2">1. Inject Signal (Detection Simulation)</h3>
+                        <h3 className="text-white font-bold opacity-80 border-b border-green-900 pb-2">1. 예시 검토 항목 만들기</h3>
                         <div className="grid grid-cols-3 gap-2">
                             <button onClick={() => handleInject('weak', 5)} disabled={loading} className="py-3 px-4 bg-green-900/20 border border-green-800 hover:bg-green-900/40 text-green-300 rounded transition-all active:scale-95 disabled:opacity-50">
-                                Weak (5)
+                                
+                                낮은 점수 5건
                             </button>
                             <button onClick={() => handleInject('strong', 5)} disabled={loading} className="py-3 px-4 bg-green-900/20 border border-green-800 hover:bg-green-900/40 text-green-300 rounded transition-all active:scale-95 disabled:opacity-50">
-                                Strong (5)
+                                
+                                높은 점수 5건
                             </button>
                             <button onClick={() => handleInject('random', 10)} disabled={loading} className="py-3 px-4 bg-green-900/20 border border-green-800 hover:bg-green-900/40 text-green-300 rounded transition-all active:scale-95 disabled:opacity-50">
-                                Random (10)
+                                
+                                임의 점수 10건
                             </button>
                         </div>
-                        <p className="text-xs text-green-800">* Injects SuspicionSignals directly into Inbox (Bypassing AI API)</p>
+                        <p className="text-xs text-green-800">AI를 호출하지 않고 개발용 검토 항목을 직접 추가합니다.</p>
                     </div>
 
                     {/* Adjudicator */}
                     <div className="space-y-4">
-                        <h3 className="text-white font-bold opacity-80 border-b border-green-900 pb-2">2. Run Adjudication (Deep Engine)</h3>
+                        <h3 className="text-white font-bold opacity-80 border-b border-green-900 pb-2">2. 점검 기준 적용</h3>
                         <div className="flex flex-col gap-2">
                             <button onClick={handleRunDeepAnalysis} disabled={loading || stats.pending === 0} className="w-full py-4 bg-purple-900/30 border border-purple-800 hover:bg-purple-900/50 text-purple-300 font-bold rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(168,85,247,0.1)]">
-                                <ShieldCheck size={18} /> EXECUTE DEEP CONTEXT CROSS-CHECK
+                                <ShieldCheck size={18} />  관련 자료 대조하기
                             </button>
                         </div>
                     </div>
@@ -170,7 +174,7 @@ export default function AuditLifecycleDashboard() {
                     {/* Reset */}
                     <div className="pt-8">
                         <button onClick={handleReset} className="w-full py-2 flex items-center justify-center gap-2 text-red-500 hover:text-red-400 hover:bg-red-900/10 rounded transition-colors text-xs border border-transparent hover:border-red-900/30">
-                            <Trash2 size={14} /> PURGE SYSTEM STATE (RESET DB)
+                            <Trash2 size={14} />  개발용 자료 전체 삭제
                         </button>
                     </div>
                 </div>
@@ -178,11 +182,11 @@ export default function AuditLifecycleDashboard() {
                 {/* Right Panel: Logs */}
                 <div className="flex flex-col h-full bg-green-950/10 rounded-lg border border-green-900/50 overflow-hidden">
                     <div className="bg-black/50 p-3 border-b border-green-900/50 flex justify-between items-center">
-                        <span className="flex items-center gap-2 font-bold text-white"><Terminal size={14} /> VERDICT LOG</span>
-                        <button onClick={() => setLogs([])} className="text-[10px] hover:text-white">CLEAR</button>
+                        <span className="flex items-center gap-2 font-bold text-white"><Terminal size={14} />  점검 결과 기록</span>
+                        <button onClick={() => setLogs([])} className="text-[10px] hover:text-white">기록 지우기</button>
                     </div>
                     <div className="flex-1 overflow-y-auto p-4 space-y-2 font-mono text-xs">
-                        {logs.length === 0 && <div className="text-green-900 italic text-center mt-10">System Ready. Waiting for signals...</div>}
+                        {logs.length === 0 && <div className="text-green-900 italic text-center mt-10">준비됐습니다. 검토 항목을 추가해 주세요.</div>}
                         {logs.map((log, i) => (
                             <div key={i} className={`border-b border-green-900/20 pb-1 break-words ${log.includes("CONFIRMED") ? "text-red-400 font-bold" :
                                 log.includes("DISMISSED") ? "text-slate-500" :
