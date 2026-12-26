@@ -15,6 +15,10 @@ mod file_utils;
 mod ai;
 #[path = "../commands.rs"]
 mod commands;
+#[path = "../autonomous_investigator.rs"]
+mod autonomous_investigator;
+#[path = "../self_learning.rs"]
+mod self_learning;
 #[path = "../commands_append.rs"]
 mod commands_append;
 #[path = "../audit_engine.rs"]

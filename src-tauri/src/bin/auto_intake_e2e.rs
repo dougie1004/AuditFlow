@@ -11,6 +11,10 @@ mod audit_engine;
 mod auto_intake;
 #[path = "../commands.rs"]
 mod commands;
+#[path = "../autonomous_investigator.rs"]
+mod autonomous_investigator;
+#[path = "../self_learning.rs"]
+mod self_learning;
 #[path = "../commands_append.rs"]
 mod commands_append;
 #[path = "../compliance_dd_flow.rs"]
