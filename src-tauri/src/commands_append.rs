@@ -238,9 +238,12 @@ pub async fn run_autonomous_investigation(
     app_handle: tauri::AppHandle,
     issue_id: i64,
 ) -> Result<crate::autonomous_investigator::InvestigationTrace, String> {
-    let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
-    let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
-    crate::autonomous_investigator::investigate_issue(&conn, issue_id)
+    let trace = {
+        let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
+        let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+        crate::autonomous_investigator::investigate_issue(&conn, issue_id)?
+    };
+    Ok(crate::autonomous_investigator::enrich_trace_with_ai(trace).await)
 }
 
 #[tauri::command]

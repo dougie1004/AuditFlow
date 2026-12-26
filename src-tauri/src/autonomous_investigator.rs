@@ -102,6 +102,40 @@ pub fn investigate_issue(conn: &Connection, issue_id: i64) -> Result<Investigati
     })
 }
 
+/// Enriches a deterministic `InvestigationTrace` with Gemini Flash reasoning when an API key
+/// is configured, falling back gracefully to the deterministic trace when offline or unconfigured.
+pub async fn enrich_trace_with_ai(mut trace: InvestigationTrace) -> InvestigationTrace {
+    let api_key = crate::ai::get_api_key();
+    if api_key.trim().is_empty() {
+        return trace;
+    }
+
+    let evidence_summary: String = trace
+        .evidence_items
+        .iter()
+        .map(|e| format!("- [{}] {} ({:?} KRW)", e.source, e.summary, e.amount_krw))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let prompt = format!(
+        "당신은 한국 기업 내부감사 전문가입니다. 아래 탐지 건과 교차 검증 증거를 바탕으로 핵심 감사 가설 1줄과 피감사인에게 보낼 정중하고 구체적인 소명 요청서를 작성하세요.\n\n[대상 건] {}\n[권고 조치] {}\n[과거 유사 판정 수] {}\n[교차 검증 증거]\n{}",
+        trace.title,
+        trace.recommended_action,
+        trace.historical_precedents,
+        if evidence_summary.is_empty() { "관련 추가 증거 없음".to_string() } else { evidence_summary }
+    );
+
+    if let Ok(ai_response) = crate::ai::call_gemini_flash(&prompt).await {
+        let trimmed = ai_response.trim();
+        if !trimmed.is_empty() {
+            trace.hypotheses.push("[AI 심층 추론] Gemini 기반 맥락 분석이 반영되었습니다.".to_string());
+            trace.clarification_draft = trimmed.to_string();
+        }
+    }
+
+    trace
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
