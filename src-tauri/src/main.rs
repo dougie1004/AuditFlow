@@ -127,6 +127,8 @@ fn main() {
             auto_intake::pause_auto_intake,
             auto_intake::disconnect_auto_intake,
             auto_intake::retry_auto_intake_job,
+            commands_append::run_autonomous_investigation,
+            commands_append::record_adjudication_and_learn,
             commands::get_dashboard_summary,
             commands::get_all_scenarios,
             commands::get_files_by_type,

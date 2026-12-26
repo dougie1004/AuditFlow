@@ -232,3 +232,26 @@ pub fn get_parameter_override_history(app_handle: AppHandle, scenario_id: Option
     Ok(results)
 }
 
+
+#[tauri::command]
+pub async fn run_autonomous_investigation(
+    app_handle: tauri::AppHandle,
+    issue_id: i64,
+) -> Result<crate::autonomous_investigator::InvestigationTrace, String> {
+    let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
+    let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+    crate::autonomous_investigator::investigate_issue(&conn, issue_id)
+}
+
+#[tauri::command]
+pub async fn record_adjudication_and_learn(
+    app_handle: tauri::AppHandle,
+    issue_id: i64,
+    scenario_id: String,
+    verdict: String,
+    rationale: String,
+) -> Result<crate::self_learning::LearningOutcome, String> {
+    let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
+    let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+    crate::self_learning::record_verdict_and_learn(&conn, issue_id, &scenario_id, &verdict, &rationale)
+}
