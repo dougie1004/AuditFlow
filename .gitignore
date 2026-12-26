@@ -100,3 +100,4 @@ releases/
 
 # PDF validation runtime
 scratch/native-pdf-deps/
+scratch/
