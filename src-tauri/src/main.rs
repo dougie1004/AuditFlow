@@ -4,6 +4,8 @@ mod config;
 mod runtime_profile;
 mod reporting;
 mod auto_intake;
+mod autonomous_investigator;
+mod self_learning;
 
 mod models;
 mod database;
