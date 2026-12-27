@@ -74,6 +74,27 @@ export default function IssueTracker() {
         <p className="mb-6 text-sm text-slate-400">검토할 항목을 확인하고 소명 내용을 기록하세요.</p>
         {error && <p role="alert" className="mb-4 text-red-300">불러오지 못했습니다: {error}</p>}
         {loading ? <p role="status">검토할 항목을 불러오고 있습니다.</p> : !error && issues.length === 0 ? <p>아직 검토할 항목이 없습니다. 먼저 자료를 올리고 점검해 주세요.</p> : null}
+        {issues.length > 0 && (
+            <div className="mt-4 grid gap-3">
+                {issues.map(issue => {
+                    const isSelected = selectedIssue?.id === issue.id;
+                    const label = (issue as unknown as { title?: string }).title || issue.description || `검토 항목 #${issue.id}`;
+                    return (
+                        <button
+                            key={issue.id}
+                            type="button"
+                            onClick={() => { setSelectedIssue(issue); setInvestigationTrace(null); setLearningNote(null); }}
+                            className={`w-full rounded-xl border p-4 text-left transition ${isSelected ? 'border-indigo-500 bg-indigo-950/40' : 'border-slate-800 bg-slate-900/50 hover:border-slate-600'}`}
+                        >
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="font-medium text-white">{label}</span>
+                                <span className="text-xs text-slate-400">#{issue.id}</span>
+                            </div>
+                        </button>
+                    );
+                })}
+            </div>
+        )}
         {selectedIssue && (
             <div className="mt-6 rounded-xl border border-slate-700 bg-slate-900/60 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
