@@ -73,7 +73,26 @@ export default function AuditReport() {
                 throw new Error("보고서 내용이 비어 있습니다. 다시 만들어 주세요.");
             }
 
-            if (version === requestVersion.current) setReport(res);
+            // Enrich report with autonomous deep-dive traces for top 3 valid findings
+            const traces = await Promise.all(
+                validFindings.slice(0, 3).map(f =>
+                    safeInvoke<{
+                        title: string;
+                        recommended_action: string;
+                        hypotheses: string[];
+                        clarification_draft: string;
+                    }>("run_autonomous_investigation", { issueId: Number(f.id) }).catch(() => null)
+                )
+            );
+            const validTraces = traces.filter((t): t is NonNullable<typeof t> => t !== null);
+            const enrichedReport = validTraces.length > 0
+                ? `${res}\n\n---\n\n## AI 자율 심층 조사 및 소명 초안\n\n` +
+                  validTraces.map((t, idx) =>
+                      `### ${idx + 1}. ${t.title}\n- **권고 조치**: ${t.recommended_action}\n- **수립 가설**: ${t.hypotheses.join(" / ")}\n\n\`\`\`text\n${t.clarification_draft}\n\`\`\``
+                  ).join("\n\n")
+                : res;
+
+            if (version === requestVersion.current) setReport(enrichedReport);
         } catch (err: any) {
             if (version !== requestVersion.current) return;
             console.error("Report Generation Error:", err);
