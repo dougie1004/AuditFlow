@@ -191,9 +191,28 @@ const KnowledgeBase: React.FC = () => {
                             ) : (
                                 <div className="space-y-2 max-h-48 overflow-y-auto">
                                     {learningHistory.slice(0, 8).map(item => (
-                                        <div key={item.id} className="flex items-center justify-between text-xs bg-slate-950/60 px-3 py-2 rounded-lg border border-white/5">
+                                        <div key={item.id} className="flex items-center justify-between gap-2 text-xs bg-slate-950/60 px-3 py-2 rounded-lg border border-white/5">
                                             <span className="text-slate-200 font-medium">[{item.scenario_id || 'GENERAL'}] {item.verdict} — {item.rationale}</span>
-                                            <span className="text-indigo-300">민감도: {item.current_sensitivity}</span>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <span className="text-indigo-300">민감도: {item.current_sensitivity}</span>
+                                                {item.current_sensitivity !== 'Low' ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => safeInvoke('approve_sensitivity_override', { scenarioId: item.scenario_id, newLevel: 'Low' }).then(() => safeInvoke<typeof learningHistory>('get_learning_history').then(d => Array.isArray(d) && setLearningHistory(d))).catch(() => {})}
+                                                        className="rounded bg-indigo-600/80 px-2 py-1 text-[11px] text-white hover:bg-indigo-500"
+                                                    >
+                                                        하향 승인
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => safeInvoke('revert_sensitivity_override', { scenarioId: item.scenario_id }).then(() => safeInvoke<typeof learningHistory>('get_learning_history').then(d => Array.isArray(d) && setLearningHistory(d))).catch(() => {})}
+                                                        className="rounded bg-slate-700 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-600"
+                                                    >
+                                                        기본값 복원
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
                                     ))}
                                 </div>

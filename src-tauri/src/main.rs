@@ -130,6 +130,8 @@ fn main() {
             commands_append::run_autonomous_investigation,
             commands_append::record_adjudication_and_learn,
             commands_append::get_learning_history,
+            commands_append::approve_sensitivity_override,
+            commands_append::revert_sensitivity_override,
             commands::get_dashboard_summary,
             commands::get_all_scenarios,
             commands::get_files_by_type,

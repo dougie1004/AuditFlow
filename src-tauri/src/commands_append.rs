@@ -267,3 +267,24 @@ pub async fn get_learning_history(
     let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
     crate::self_learning::get_learning_history(&conn)
 }
+
+#[tauri::command]
+pub async fn approve_sensitivity_override(
+    app_handle: tauri::AppHandle,
+    scenario_id: String,
+    new_level: String,
+) -> Result<(), String> {
+    let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
+    let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+    crate::self_learning::approve_sensitivity_override(&conn, &scenario_id, &new_level)
+}
+
+#[tauri::command]
+pub async fn revert_sensitivity_override(
+    app_handle: tauri::AppHandle,
+    scenario_id: String,
+) -> Result<(), String> {
+    let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
+    let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+    crate::self_learning::revert_sensitivity_override(&conn, &scenario_id)
+}
