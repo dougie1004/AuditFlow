@@ -55,6 +55,45 @@ pub fn record_verdict_and_learn(
     })
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LearningHistoryItem {
+    pub id: i64,
+    pub issue_id: i64,
+    pub scenario_id: String,
+    pub verdict: String,
+    pub rationale: String,
+    pub current_sensitivity: String,
+}
+
+/// Returns recent adjudication & self-learning history joined with current sensitivity overrides.
+pub fn get_learning_history(conn: &Connection) -> Result<Vec<LearningHistoryItem>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT a.id, COALESCE(a.issue_id, 0), COALESCE(a.scenario_id, ''), COALESCE(a.verdict, ''), COALESCE(a.rationale, ''),
+                    COALESCE(o.param_value, 'Default')
+             FROM adjudication_log a
+             LEFT JOIN scenario_parameter_overrides o
+               ON a.scenario_id = o.scenario_id AND o.param_key = 'sensitivity_level'
+             ORDER BY a.id DESC LIMIT 50",
+        )
+        .map_err(|e| format!("Failed to query learning history: {}", e))?;
+
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(LearningHistoryItem {
+                id: row.get(0)?,
+                issue_id: row.get(1)?,
+                scenario_id: row.get(2)?,
+                verdict: row.get(3)?,
+                rationale: row.get(4)?,
+                current_sensitivity: row.get(5)?,
+            })
+        })
+        .map_err(|e| format!("Failed to map learning history: {}", e))?;
+
+    Ok(rows.flatten().collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

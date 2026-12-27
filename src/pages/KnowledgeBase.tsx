@@ -28,6 +28,14 @@ const KnowledgeBase: React.FC = () => {
     const [activeTab, setActiveTab] = useState<'local' | 'global'>('local');
     const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
     const [patterns, setPatterns] = useState<GlobalPattern[]>([]);
+    const [learningHistory, setLearningHistory] = useState<Array<{
+        id: number;
+        issue_id: number;
+        scenario_id: string;
+        verdict: string;
+        rationale: string;
+        current_sensitivity: string;
+    }>>([]);
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [isAdmin, setIsAdmin] = useState(false);
@@ -36,6 +44,9 @@ const KnowledgeBase: React.FC = () => {
     useEffect(() => {
         if (activeTab === 'local') fetchDocs();
         else fetchPatterns();
+        safeInvoke<typeof learningHistory>('get_learning_history')
+            .then(data => { if (Array.isArray(data)) setLearningHistory(data); })
+            .catch(() => {});
     }, [activeTab]);
 
     const fetchDocs = async () => {
@@ -169,6 +180,25 @@ const KnowledgeBase: React.FC = () => {
             <main className="flex-1 overflow-hidden flex flex-col" ref={parent}>
                 {activeTab === 'local' ? (
                     <div className="flex-1 overflow-y-auto pr-2 space-y-6 custom-scrollbar">
+                        {/* Self-Learning History */}
+                        <div className="bg-slate-900/40 border border-indigo-500/20 p-5 rounded-2xl">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-sm font-bold text-indigo-300">경험 기반 자기학습 이력</h3>
+                                <span className="text-xs text-slate-400">누적 판정 {learningHistory.length}건</span>
+                            </div>
+                            {learningHistory.length === 0 ? (
+                                <p className="text-xs text-slate-500">아직 기록된 오탐/확정 학습 이력이 없습니다. 검토 사항에서 판정을 기록하면 여기에 반영됩니다.</p>
+                            ) : (
+                                <div className="space-y-2 max-h-48 overflow-y-auto">
+                                    {learningHistory.slice(0, 8).map(item => (
+                                        <div key={item.id} className="flex items-center justify-between text-xs bg-slate-950/60 px-3 py-2 rounded-lg border border-white/5">
+                                            <span className="text-slate-200 font-medium">[{item.scenario_id || 'GENERAL'}] {item.verdict} — {item.rationale}</span>
+                                            <span className="text-indigo-300">민감도: {item.current_sensitivity}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                         {/* Stats Summary */}
                         <div className="grid grid-cols-4 gap-4">
                             <div className="bg-slate-900/40 border border-white/5 p-5 rounded-2xl">

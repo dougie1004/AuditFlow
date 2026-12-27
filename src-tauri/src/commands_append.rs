@@ -258,3 +258,12 @@ pub async fn record_adjudication_and_learn(
     let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
     crate::self_learning::record_verdict_and_learn(&conn, issue_id, &scenario_id, &verdict, &rationale)
 }
+
+#[tauri::command]
+pub async fn get_learning_history(
+    app_handle: tauri::AppHandle,
+) -> Result<Vec<crate::self_learning::LearningHistoryItem>, String> {
+    let db_path = app_handle.path().app_data_dir().unwrap().join("audit_data_v4.db");
+    let conn = Connection::open(db_path).map_err(|e| e.to_string())?;
+    crate::self_learning::get_learning_history(&conn)
+}
